@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { SMOOTH, useMotionPref } from '../lib/motion'
+import { SMOOTH, spring, useMotionPref } from '../lib/motion'
 import { profile, facts } from '../content/profile'
 import { FocusCards } from '../components/FocusCards'
 import { Journey } from '../components/Journey'
@@ -19,17 +19,23 @@ import { ButtonLink, IconLink, GitHubIcon, LinkedInIcon, ArrowIcon } from '../co
 
 const roles = ['machine learning', 'full-stack apps', 'intelligent systems']
 
-/** Cycles through focus areas; holds on the first one when motion is reduced. */
+/** Cycles through focus areas (click to skip ahead); holds on the first one when motion is reduced. */
 function RoleRotator() {
   const { reduced } = useMotionPref()
   const [i, setI] = useState(0)
   useEffect(() => {
     if (reduced) return
-    const t = window.setInterval(() => setI((n) => (n + 1) % roles.length), 2600)
-    return () => window.clearInterval(t)
-  }, [reduced])
+    const t = window.setTimeout(() => setI((n) => (n + 1) % roles.length), 2600)
+    return () => window.clearTimeout(t)
+  }, [reduced, i])
   return (
-    <span className="relative mt-1 grid overflow-hidden justify-items-center lg:justify-items-start">
+    <button
+      type="button"
+      onClick={() => setI((n) => (n + 1) % roles.length)}
+      className="relative mt-1 grid w-full cursor-pointer overflow-hidden justify-items-center shadow-none hover:shadow-none lg:justify-items-start"
+      aria-label={`Building ${roles[i]} — show next`}
+      title="Click for the next one"
+    >
       <span className="invisible col-start-1 row-start-1" aria-hidden="true">intelligent systems</span>
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
@@ -43,7 +49,67 @@ function RoleRotator() {
           {roles[i]}
         </motion.span>
       </AnimatePresence>
-    </span>
+      {/* timer underline */}
+      {!reduced && (
+        <motion.span key={i} className="col-start-1 row-start-1 h-px w-24 self-end origin-left bg-cream/40" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 2.6, ease: 'linear' }} aria-hidden="true" />
+      )}
+    </button>
+  )
+}
+
+/** One letter of the name: hop and flip on hover, and can be dragged and flung — it springs home. */
+function NameLetter({ ch, muted }: { ch: string; muted: boolean }) {
+  const { reduced } = useMotionPref()
+  const [hops, setHops] = useState(0)
+  return (
+    <motion.span
+      className={`inline-block cursor-grab active:cursor-grabbing ${muted ? 'text-muted' : 'text-cream'}`}
+      variants={{
+        hidden: { y: '105%', opacity: 0, filter: 'blur(10px)' },
+        show: { y: '0%', opacity: 1, filter: 'blur(0px)', transition: { duration: 1.1, ease: SMOOTH } },
+      }}
+      drag={!reduced}
+      dragSnapToOrigin
+      dragElastic={0.6}
+      dragTransition={{ bounceStiffness: 300, bounceDamping: 14 }}
+      whileDrag={{ scale: 1.15, rotate: -8 }}
+      onHoverStart={() => !reduced && setHops((h) => h + 1)}
+    >
+      <motion.span key={hops} className="inline-block" initial={false} animate={hops ? { y: [0, '-18%', 0], rotateX: [0, 360] } : undefined} transition={{ duration: 0.6, ease: SMOOTH }}>
+        {ch === ' ' ? ' ' : ch}
+      </motion.span>
+    </motion.span>
+  )
+}
+
+/** Dot grid that brightens in a soft circle around the cursor. */
+function CursorGrid() {
+  const { reduced } = useMotionPref()
+  const [p, setP] = useState<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (reduced) return
+    const on = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return
+      if (window.scrollY > window.innerHeight) return setP(null)
+      setP({ x: e.clientX, y: e.clientY + window.scrollY })
+    }
+    window.addEventListener('pointermove', on, { passive: true })
+    return () => window.removeEventListener('pointermove', on)
+  }, [reduced])
+  if (reduced) return null
+  const mask = `radial-gradient(240px circle at ${p?.x ?? -999}px ${p?.y ?? -999}px, black 0%, transparent 100%)`
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+      style={{
+        opacity: p ? 1 : 0,
+        backgroundImage: 'radial-gradient(rgba(10,10,10,0.35) 1px, transparent 1.3px)',
+        backgroundSize: '18px 18px',
+        maskImage: mask,
+        WebkitMaskImage: mask,
+      }}
+      aria-hidden="true"
+    />
   )
 }
 
@@ -54,6 +120,7 @@ function Hero() {
   return (
     <section id="home" aria-labelledby="hero-title" className="relative flex min-h-[100svh] flex-col justify-center overflow-hidden pb-16 pt-28 md:pt-32">
       <div className="glow-accent pointer-events-none absolute -left-40 top-1/4 size-[32rem] rounded-full opacity-60 blur-3xl" aria-hidden="true" />
+      <CursorGrid />
 
       <div className="container-x relative grid items-center gap-16 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
         {/* Left: identity and calls to action */}
@@ -77,16 +144,8 @@ function Hero() {
             >
               {/* Each letter glides up from behind a mask and comes into focus. */}
               {`${profile.shortName} M`.split('').map((ch, i) => (
-                <span key={i} className="inline-block overflow-hidden pb-[0.08em] align-bottom" aria-hidden="true">
-                  <motion.span
-                    className={`inline-block ${ch === 'M' && i > 0 ? 'text-muted' : 'text-cream'}`}
-                    variants={{
-                      hidden: { y: '105%', opacity: 0, filter: 'blur(10px)' },
-                      show: { y: '0%', opacity: 1, filter: 'blur(0px)', transition: { duration: 1.1, ease: SMOOTH } },
-                    }}
-                  >
-                    {ch === ' ' ? '\u00a0' : ch}
-                  </motion.span>
+                <span key={i} className="inline-block pb-[0.08em] align-bottom [perspective:600px]" aria-hidden="true">
+                  <NameLetter ch={ch} muted={ch === 'M' && i > 0} />
                 </span>
               ))}
             </motion.h1>
@@ -134,10 +193,16 @@ function Hero() {
             transition={{ delay: 0.8, duration: 0.6 }}
           >
             {facts.map((f) => (
-              <div key={f.label} className="border-l-2 border-accent/40 py-1 pl-4 text-left">
-                <dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">{f.label}</dt>
-                <dd className="mt-1 font-display text-sm font-semibold text-cream sm:text-base">{f.value}</dd>
-              </div>
+              <motion.div
+                key={f.label}
+                className="group relative overflow-hidden rounded-r-xl border-l-2 border-accent/40 py-1 pl-4 text-left transition-colors hover:border-cream"
+                whileHover={{ x: 6 }}
+                transition={spring}
+              >
+                <span className="pointer-events-none absolute inset-0 origin-left scale-x-0 bg-ink-3/70 transition-transform duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100" aria-hidden="true" />
+                <dt className="relative font-mono text-[10px] uppercase tracking-[0.18em] text-muted">{f.label}</dt>
+                <dd className="relative mt-1 font-display text-sm font-semibold text-cream sm:text-base">{f.value}</dd>
+              </motion.div>
             ))}
           </motion.dl>
         </div>
@@ -152,6 +217,21 @@ function Hero() {
           <HeroShowcase />
         </motion.div>
       </div>
+
+      {/* scroll cue */}
+      <motion.a
+        href="#about"
+        className="group absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 bg-none font-mono text-[10px] uppercase tracking-[0.2em] text-muted hover:text-cream md:flex"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 1.6 }}
+        aria-label="Scroll to About"
+      >
+        <span className="relative flex h-9 w-5 justify-center rounded-full border border-current pt-1.5">
+          <motion.span className="size-1 rounded-full bg-current" animate={{ y: [0, 12, 0], opacity: [1, 0.2, 1] }} transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }} />
+        </span>
+        Scroll
+      </motion.a>
     </section>
   )
 }

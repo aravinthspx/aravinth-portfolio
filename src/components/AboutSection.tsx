@@ -6,6 +6,7 @@ import { certificates } from '../content/certificates'
 import { focusAreas } from '../content/focus'
 import { SMOOTH, useMotionPref } from '../lib/motion'
 import { Reveal } from './ui'
+import { CountUp, TiltCard } from './fx'
 
 type IconName = (typeof about.cards)[number]['icon']
 
@@ -24,11 +25,9 @@ function Icon({ name }: { name: IconName }) {
 /** Card with a soft spotlight that follows the cursor. */
 function SpotlightCard({ children, delay }: { children: ReactNode; delay: number }) {
   return (
-    <Reveal
-      as="li"
-      delay={delay}
-      className="group relative overflow-hidden rounded-2xl border border-line bg-ink/75 p-5 backdrop-blur-md transition-colors duration-300 hover:border-cream/30"
-    >
+    <Reveal as="li" delay={delay} className="h-full">
+      <TiltCard max={7} className="rounded-2xl">
+    <div className="group relative h-full overflow-hidden rounded-2xl border border-line bg-ink/75 p-5 backdrop-blur-md transition-colors duration-300 hover:border-cream/30">
       <span
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         style={{ background: 'radial-gradient(260px circle at var(--x, 50%) var(--y, 0%), rgba(0,0,0,0.045), transparent 70%)' }}
@@ -45,19 +44,28 @@ function SpotlightCard({ children, delay }: { children: ReactNode; delay: number
       >
         {children}
       </div>
+    </div>
+      </TiltCard>
     </Reveal>
   )
 }
 
-/** Small glass chip with a gentle float. */
+/** Small glass chip with a gentle float; it can be picked up, flung, and springs back. */
 function Chip({ children, className, delay = 0 }: { children: ReactNode; className: string; delay?: number }) {
+  const { reduced } = useMotionPref()
   return (
     <motion.span
-      className={`relative inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-line bg-ink/85 px-3 py-1.5 font-mono text-[11px] text-cream shadow-[0_12px_30px_-12px_rgba(0,0,0,0.45)] backdrop-blur-md ${className}`}
+      className={`relative inline-flex cursor-grab touch-none items-center gap-2 whitespace-nowrap rounded-full border border-line bg-ink/85 px-3 py-1.5 font-mono text-[11px] text-cream shadow-[0_12px_30px_-12px_rgba(0,0,0,0.45)] backdrop-blur-md active:cursor-grabbing ${className}`}
       initial={{ opacity: 0, scale: 0.85, y: 12 }}
       whileInView={{ opacity: 1, scale: 1, y: [0, -6, 0] }}
       viewport={{ once: true }}
       transition={{ opacity: { delay, duration: 0.5 }, scale: { delay, duration: 0.7, ease: SMOOTH }, y: { delay: delay + 0.6, duration: 5, repeat: Infinity, ease: 'easeInOut' } }}
+      drag={!reduced}
+      dragSnapToOrigin
+      dragElastic={0.5}
+      dragTransition={{ bounceStiffness: 260, bounceDamping: 12 }}
+      whileDrag={{ scale: 1.12, rotate: -6, zIndex: 30, boxShadow: '0 24px 40px -16px rgba(0,0,0,0.45)' }}
+      whileHover={{ scale: 1.05 }}
     >
       {children}
     </motion.span>
@@ -67,7 +75,10 @@ function Chip({ children, className, delay = 0 }: { children: ReactNode; classNa
 /** Quick facts as floating chips, in a row above the About text. */
 function Chips() {
   return (
-    <div className="mb-6 flex flex-wrap gap-2">
+    <div className="relative mb-6 flex flex-wrap gap-2">
+      <span className="absolute -top-6 right-0 hidden font-mono text-[9px] uppercase tracking-[0.18em] text-muted sm:block" aria-hidden="true">
+        drag me ↓
+      </span>
       <Chip className="" delay={0.2}>
         <span className="size-1.5 rounded-full bg-cream" aria-hidden="true" />
         SRM IST Ramapuram
@@ -219,7 +230,7 @@ export function AboutSection() {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {about.cards.map((s, i) => (
               <SpotlightCard key={s.title} delay={0.06 * i}>
-                <span className="grid size-10 place-items-center rounded-xl border border-line bg-ink text-cream">
+                <span className="grid size-10 place-items-center rounded-xl border border-line bg-ink text-cream transition-all duration-500 group-hover:-rotate-12 group-hover:scale-110 group-hover:bg-cream group-hover:text-ink">
                   <Icon name={s.icon} />
                 </span>
                 <span className="mt-4 block font-display text-lg font-bold text-cream">{s.title}</span>
@@ -231,10 +242,13 @@ export function AboutSection() {
           <Reveal delay={0.1}>
             <dl className="mx-auto mt-8 grid max-w-3xl grid-cols-3 divide-x divide-line overflow-hidden rounded-2xl border border-line bg-ink/70 backdrop-blur">
               {stats.map((st) => (
-                <div key={st.label} className="px-4 py-4 text-center sm:px-5">
+                <div key={st.label} className="px-4 py-4 text-center transition-colors duration-300 hover:bg-ink-3/60 sm:px-5">
                   <dt className="sr-only">{st.label}</dt>
                   <dd>
-                    <span className="block font-display text-3xl font-bold text-cream">{String(st.n).padStart(2, '0')}</span>
+                    <span className="block font-display text-3xl font-bold tabular-nums text-cream">
+                      {st.n < 10 && '0'}
+                      <CountUp value={st.n} />
+                    </span>
                     <span className="mt-1 block font-mono text-[10px] uppercase tracking-[0.16em] text-muted" aria-hidden="true">{st.label}</span>
                   </dd>
                 </div>

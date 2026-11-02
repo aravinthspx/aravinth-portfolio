@@ -4,6 +4,7 @@ import { motion, useMotionValueEvent, useScroll, useSpring, useTransform } from 
 import { journey, type Milestone } from '../content/focus'
 import { useMotionPref, spring } from '../lib/motion'
 import { ArrowIcon } from './ui'
+import { scrollToTarget } from '../lib/scroll'
 
 type Tone = { text: string; chip: string; ring: string; glow: string; dot: string; beam: string; card: string }
 
@@ -30,11 +31,11 @@ function KindIcon({ kind }: { kind: Milestone['kind'] }) {
   )
 }
 
-const legend = [
-  { label: 'Projects', dot: 'bg-accent' },
-  { label: 'Hackathons', dot: 'bg-accent-2' },
-  { label: 'Courses & simulations', dot: 'bg-warm' },
-  { label: 'Up next', dot: 'border border-dashed border-cream-2 bg-transparent' },
+const legend: { label: string; dot: string; kinds: Milestone['kind'][] }[] = [
+  { label: 'Projects', dot: 'bg-accent', kinds: ['Project', 'Now'] },
+  { label: 'Hackathons', dot: 'bg-accent-2', kinds: ['Hackathon'] },
+  { label: 'Courses & simulations', dot: 'bg-warm', kinds: ['Certificate', 'Job simulation'] },
+  { label: 'Up next', dot: 'border border-dashed border-cream-2 bg-transparent', kinds: ['Next'] },
 ]
 
 /** Faint constellation decoration behind the timeline. */
@@ -74,22 +75,56 @@ export function Journey() {
   })
 
   const lit = (i: number) => reduced || i <= reached
+  // Legend doubles as a filter: picking a type dims the other milestones
+  const [only, setOnly] = useState<string | null>(null)
+  const shown = (m: Milestone) => !only || legend.find((l) => l.label === only)!.kinds.includes(m.kind)
+  const itemRefs = useRef<(HTMLLIElement | null)[]>([])
+  const jump = (i: number) => {
+    const el = itemRefs.current[i]
+    if (el) scrollToTarget(el, { immediate: reduced })
+  }
 
   return (
     <div className="relative mx-auto max-w-5xl">
       <Constellation />
       <div className="relative mb-10 flex flex-col items-center gap-4">
-        <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2 font-mono text-[11px] text-cream-2" aria-label="Legend">
-          {legend.map((l) => (
-            <li key={l.label} className="flex items-center gap-2">
-              <span className={`size-2.5 rounded-full ${l.dot}`} aria-hidden="true" />
-              {l.label}
-            </li>
-          ))}
-        </ul>
-        <p className="rounded-full border border-accent/30 bg-ink-2/80 px-4 py-1.5 font-mono text-[11px] text-cream-2 backdrop-blur" aria-live="polite">
-          <span className="text-accent">● Active node</span> · {reached >= 0 ? journey[Math.min(reached, n - 1)].title : 'Scroll to travel the timeline'}
-        </p>
+        <div className="flex flex-wrap justify-center gap-2 font-mono text-[11px]" role="group" aria-label="Filter milestones by type">
+          {legend.map((l) => {
+            const on = only === l.label
+            return (
+              <motion.button
+                key={l.label}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setOnly((o) => (o === l.label ? null : l.label))}
+                whileTap={{ scale: 0.94 }}
+                transition={spring}
+                className={`flex items-center gap-2 rounded-full border px-3 py-1.5 ${on ? 'border-cream bg-cream text-ink' : 'border-line text-cream-2'}`}
+              >
+                <span className={`size-2.5 rounded-full ${l.dot}`} aria-hidden="true" />
+                {l.label}
+              </motion.button>
+            )
+          })}
+        </div>
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-accent/30 bg-ink-2/80 px-4 py-2.5 backdrop-blur">
+          <p className="font-mono text-[11px] text-cream-2" aria-live="polite">
+            <span className="text-accent">● Active node</span> · {reached >= 0 ? journey[Math.min(reached, n - 1)].title : 'Scroll to travel the timeline'}
+          </p>
+          {/* jump dots: one per milestone */}
+          <div className="flex items-center gap-1.5" role="group" aria-label="Jump to a milestone">
+            {journey.map((m, i) => (
+              <button
+                key={m.title}
+                type="button"
+                onClick={() => jump(i)}
+                title={m.title}
+                aria-label={`Jump to ${m.title}`}
+                className={`h-1.5 rounded-full shadow-none transition-all duration-500 hover:shadow-none ${i === reached ? 'w-6 bg-cream' : lit(i) ? 'w-1.5 bg-cream/60 hover:bg-cream' : 'w-1.5 bg-line hover:bg-cream/50'} ${shown(m) ? '' : 'opacity-30'}`}
+              />
+            ))}
+          </div>
+        </div>
       </div>
       <ol ref={listRef} className="relative">
         {/* track + glowing fill + comet */}
@@ -110,7 +145,13 @@ export function Journey() {
           const t = tones[m.kind]
           const on = lit(i)
           return (
-            <li key={m.title} className="relative grid grid-cols-[44px_1fr] gap-4 pb-12 last:pb-0 md:grid-cols-2 md:gap-16">
+            <li
+              key={m.title}
+              ref={(el) => {
+                itemRefs.current[i] = el
+              }}
+              className={`relative grid grid-cols-[44px_1fr] gap-4 pb-12 transition-[opacity,filter] duration-500 last:pb-0 md:grid-cols-2 md:gap-16 ${shown(m) ? '' : 'opacity-25 grayscale'}`}
+            >
               {/* node */}
               <span className="absolute left-[21px] top-6 z-10 -translate-x-1/2 md:left-1/2" aria-hidden="true">
                 <motion.span
