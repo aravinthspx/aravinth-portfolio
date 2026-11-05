@@ -101,18 +101,26 @@ export function WordReveal({ text, delay = 0, stagger = 0.05 }: { text: string; 
   )
 }
 
-/** Number that counts up from zero the first time it scrolls into view. */
+/**
+ * Number that counts up from zero as it approaches the viewport. It renders the real value by
+ * default, so a screenshot, a print, or a browser that never scrolls it in never shows a
+ * misleading "0"; the count starts just before the number becomes visible.
+ */
 export function CountUp({ value, decimals = 0, duration = 1.6 }: { value: number; decimals?: number; duration?: number }) {
   const { reduced } = useMotionPref()
   const ref = useRef<HTMLSpanElement>(null)
-  const inView = useInView(ref, { once: true, amount: 0.6 })
-  const [shown, setShown] = useState(reduced ? value : 0)
+  const near = useInView(ref, { once: true, margin: '0px 0px 120px 0px' })
+  const [shown, setShown] = useState(value)
   useEffect(() => {
-    if (!inView || reduced) return
+    if (!near || reduced) return setShown(value)
     const c = animate(0, value, { duration, ease: SMOOTH, onUpdate: setShown })
     return () => c.stop()
-  }, [inView, reduced, value, duration])
-  return <span ref={ref}>{shown.toFixed(decimals)}</span>
+  }, [near, reduced, value, duration])
+  return (
+    <span ref={ref} className="tabular-nums" aria-label={value.toFixed(decimals)}>
+      <span aria-hidden="true">{shown.toFixed(decimals)}</span>
+    </span>
+  )
 }
 
 /** Screenshot frame that unfolds from a tilted-back angle to flat as it scrolls into view. */

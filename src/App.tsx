@@ -57,8 +57,13 @@ function HashScroller() {
     let t = 0
     const go = () => {
       const el = document.getElementById(hash.slice(1))
-      if (el) scrollToTarget(el)
-      else if (tries++ < 30) t = window.setTimeout(go, 50)
+      if (el) {
+        scrollToTarget(el)
+        // Move keyboard focus to the section too (e.g. after picking it from the menu),
+        // so the next Tab continues from there instead of from a closed menu.
+        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1')
+        el.focus({ preventScroll: true })
+      } else if (tries++ < 30) t = window.setTimeout(go, 50)
     }
     go()
     return () => window.clearTimeout(t)
@@ -99,8 +104,8 @@ export default function App() {
   const location = useLocation()
   const { pathname, hash } = location
   const { reduced } = useMotionPref()
-  // Deep links (case studies, #sections) skip the intro.
-  const [gate, setGate] = useState(() => !hash && shouldShowIntro(pathname))
+  // Deep links (case studies, #sections) and reduced-motion visitors skip the intro.
+  const [gate, setGate] = useState(() => !hash && !reduced && shouldShowIntro(pathname))
   // true once the intro has played this visit, so the reveal curtain runs exactly once
   const [revealing, setRevealing] = useState(false)
   // No curtain until the first real page change (hash links within a page never trigger it).

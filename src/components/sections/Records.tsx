@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { education, experience, achievements, blogPosts } from '../../content/records'
 import { formatDate } from '../../content/certificates'
@@ -61,8 +62,11 @@ function CgpaDial({ value, scale }: { value: number; scale: number }) {
 
 /** Degree timeline from start to graduation, with a marker for today. */
 function YearTrack({ start, end }: { start: number; end: number }) {
-  const now = new Date()
-  const yearNow = now.getFullYear() + now.getMonth() / 12
+  // today's position on the degree timeline (a date, not a claim about progress)
+  const [yearNow] = useState(() => {
+    const now = new Date()
+    return now.getFullYear() + now.getMonth() / 12
+  })
   const p = Math.min(1, Math.max(0, (yearNow - start) / (end - start)))
   const years = Array.from({ length: end - start + 1 }, (_, i) => start + i)
   return (

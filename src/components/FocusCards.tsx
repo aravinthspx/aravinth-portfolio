@@ -183,7 +183,8 @@ export function FocusCards() {
           return (
             <motion.div
               key={s.name}
-              className="absolute -translate-x-1/2 -translate-y-1/2"
+              // pills near the left/right edge anchor inwards so their label stays on screen
+              className={`absolute -translate-y-1/2 ${p.x > 75 ? '-translate-x-[88%]' : p.x < 25 ? '-translate-x-[12%]' : '-translate-x-1/2'}`}
               style={{ left: `${p.x}%`, top: `${p.y}%` }}
               initial={reduced ? false : { opacity: 0, scale: 0 }}
               whileInView={{ opacity: 1, scale: 1 }}

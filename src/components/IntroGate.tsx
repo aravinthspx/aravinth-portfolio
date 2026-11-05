@@ -5,7 +5,7 @@ import { useMotionPref } from '../lib/motion'
 
 const KEY = 'aravinth-intro-seen'
 /** Length of the intro reel, in ms. */
-const REEL_MS = 7200
+const REEL_MS = 4600
 
 /** True the first time the home page is opened in this browser session. */
 export function shouldShowIntro(pathname: string) {
@@ -19,15 +19,15 @@ export function shouldShowIntro(pathname: string) {
 
 // Lines revealed during the reel, each at its own moment (ms). Everything here is verified content.
 const lines = [
-  { at: 1700, label: 'Role', text: 'AI/ML Engineering Student' },
-  { at: 2500, label: 'Studying', text: 'B.Tech CSE (AI & ML) · SRM IST Ramapuram' },
-  { at: 3300, label: 'Building', text: 'Agri-Yield Pro · SITTO' },
-  { at: 4100, label: 'Aiming for', text: 'Machine Learning Engineer' },
+  { at: 1100, label: 'Role', text: 'AI/ML Engineering Student' },
+  { at: 1550, label: 'Studying', text: 'B.Tech CSE (AI & ML) · SRM IST Ramapuram' },
+  { at: 2000, label: 'Building', text: 'Agri-Yield Pro · SITTO' },
+  { at: 2450, label: 'Aiming for', text: 'Machine Learning Engineer' },
 ]
 // Soft oval so the photo's edges and bottom dissolve into the screen.
 const INTRO_MASK = 'radial-gradient(ellipse 52% 62% at 50% 40%, black 55%, transparent 88%)'
-const TAGLINE_AT = 5000
-const WELCOME_AT = 6200
+const TAGLINE_AT = 3000
+const WELCOME_AT = 3900
 
 /** Launch orb: monogram inside rotating rings. The thing you click to start. */
 function LaunchOrb({ onLaunch, btnRef }: { onLaunch: () => void; btnRef: React.RefObject<HTMLButtonElement | null> }) {
@@ -244,9 +244,9 @@ function Reel({ onDone }: { onDone: () => void }) {
 }
 
 /**
- * Intro shown once per session on the home page: a launch orb, then a short skippable reel
- * introducing me before the site opens. Escape or "Skip intro" goes straight in at any point;
- * with reduced motion the orb opens the site directly.
+ * Intro shown once per session on the home page: a launch orb that starts by itself after a
+ * beat, then a short (~4.6 s) reel before the site opens. Escape or "Skip intro" goes straight
+ * in at any point; with reduced motion the intro is not shown at all (see App).
  */
 export function IntroGate({ open, onEnter }: { open: boolean; onEnter: () => void }) {
   const { reduced } = useMotionPref()
@@ -262,7 +262,14 @@ export function IntroGate({ open, onEnter }: { open: boolean; onEnter: () => voi
     onEnter()
   }, [onEnter])
 
-  const launch = () => (reduced ? enter() : setPhase('reel'))
+  const launch = useCallback(() => (reduced ? enter() : setPhase('reel')), [reduced, enter])
+
+  // Nobody has to click to get in: the reel starts by itself after a short beat.
+  useEffect(() => {
+    if (!open || phase !== 'gate') return
+    const t = window.setTimeout(launch, 1100)
+    return () => window.clearTimeout(t)
+  }, [open, phase, launch])
 
   useEffect(() => {
     if (!open) return
@@ -329,7 +336,7 @@ export function IntroGate({ open, onEnter }: { open: boolean; onEnter: () => voi
                   </motion.p>
                   <LaunchOrb onLaunch={launch} btnRef={btn} />
                   <motion.p className="mt-10 font-mono text-xs text-muted" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}>
-                    Press the orb to meet me · <kbd className="text-cream-2">Esc</kbd> to skip
+                    Starting… press the orb to begin now · <kbd className="text-cream-2">Esc</kbd> to skip
                   </motion.p>
                 </div>
               </motion.div>
@@ -341,7 +348,7 @@ export function IntroGate({ open, onEnter }: { open: boolean; onEnter: () => voi
           <button
             type="button"
             onClick={enter}
-            className="absolute right-4 top-4 z-10 inline-flex items-center gap-2 rounded-full border border-line bg-ink-2/80 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.18em] text-cream-2 backdrop-blur transition-colors hover:border-accent/50 hover:text-cream cursor-pointer sm:right-6 sm:top-6"
+            className="glass absolute right-4 top-4 z-10 inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 font-mono text-[11px] uppercase tracking-[0.18em] text-cream transition-colors cursor-pointer sm:right-6 sm:top-6"
           >
             Skip intro
             <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden="true"><path d="M5 5v14l9-7zM15 5h3v14h-3z" /></svg>

@@ -152,7 +152,7 @@ function ContactForm() {
     ) : null
 
   return (
-    <form onSubmit={submit} noValidate className="panel relative rounded-3xl p-6 text-left sm:p-8" aria-describedby={`${id}-note`}>
+    <form onSubmit={submit} noValidate className="glass relative rounded-[var(--radius-xl)] p-6 text-left sm:p-8" aria-describedby={`${id}-note`}>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <p className="font-display text-lg font-bold text-cream">Write a message</p>
         <ReadyRing done={ready} total={4} />

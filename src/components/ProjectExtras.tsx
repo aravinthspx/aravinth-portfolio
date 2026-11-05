@@ -10,7 +10,7 @@ import { spring } from '../lib/motion'
 /** Segmented control that switches a project preview between the 3D UI view and its architecture. */
 export function ViewToggle({ view, onChange, name, label }: { view: 'ui' | 'arch'; onChange: (v: 'ui' | 'arch') => void; name: string; label: string }) {
   return (
-    <div role="group" aria-label={`${label} preview: interface or architecture`} className="relative inline-flex rounded-full border border-line bg-ink/70 p-0.5 font-mono text-[10px] uppercase tracking-wider">
+    <div role="group" aria-label={`${label} preview: interface or architecture`} className="glass relative inline-flex rounded-full p-1 font-mono text-[10px] uppercase tracking-wider">
       {(['ui', 'arch'] as const).map((v) => {
         const on = v === view
         return (
@@ -19,10 +19,10 @@ export function ViewToggle({ view, onChange, name, label }: { view: 'ui' | 'arch
             type="button"
             aria-pressed={on}
             onClick={() => onChange(v)}
-            className={`relative rounded-full px-2.5 py-1 transition-colors cursor-pointer ${on ? 'text-ink' : 'text-muted hover:text-cream'}`}
+            className={`relative min-h-8 rounded-full px-3 py-1.5 shadow-none transition-colors hover:shadow-none cursor-pointer ${on ? 'text-ink' : 'text-cream-2 hover:text-cream'}`}
           >
             {on && <motion.span layoutId={`view-${name}`} className="absolute inset-0 rounded-full bg-accent" transition={spring} aria-hidden="true" />}
-            <span className="relative">{v === 'ui' ? 'UI' : 'Arch'}</span>
+            <span className="relative">{v === 'ui' ? 'UI' : 'Architecture'}</span>
           </button>
         )
       })}

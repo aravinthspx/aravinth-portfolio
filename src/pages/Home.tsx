@@ -32,7 +32,7 @@ function RoleRotator() {
     <button
       type="button"
       onClick={() => setI((n) => (n + 1) % roles.length)}
-      className="relative mt-1 grid w-full cursor-pointer overflow-hidden justify-items-center shadow-none hover:shadow-none lg:justify-items-start"
+      className="relative inline-grid cursor-pointer overflow-hidden justify-items-start shadow-none hover:shadow-none"
       aria-label={`Building ${roles[i]} — show next`}
       title="Click for the next one"
     >
@@ -159,13 +159,17 @@ function Hero() {
           </Tilt3D>
 
           <motion.p {...rise(0.3)} className="mt-6 font-display text-xl font-medium text-cream sm:text-2xl">
-            AI/ML engineering student building <RoleRotator />
+            AI/ML engineering student{' '}
+            <span className="mt-1 flex flex-wrap items-baseline justify-center gap-x-2 lg:justify-start">
+              building <RoleRotator />
+            </span>
           </motion.p>
           <motion.p {...rise(0.45)} className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-cream-2 sm:text-lg lg:mx-0">
             {profile.intro}
           </motion.p>
 
-          <motion.div {...rise(0.6)} className="mt-9 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+          {/* action tray: one glass surface holding the primary, secondary and social actions */}
+          <motion.div {...rise(0.6)} className="glass mx-auto mt-9 flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-[var(--radius-xl)] p-2 sm:gap-3 lg:mx-0 lg:justify-start">
             <ButtonLink to="#projects" variant="accent">
               View Projects <ArrowIcon />
             </ButtonLink>

@@ -45,11 +45,11 @@ function Path({ active, setActive }: { active: Goal | null; setActive: (g: Goal 
   ]
   const reach = active === 'vision' ? 2 : active === 'shortTerm' ? 1 : 0
   return (
-    <div className="relative mx-auto mb-10 max-w-3xl px-6">
-      <div className="absolute left-6 right-6 top-[9px] h-px bg-line" aria-hidden="true" />
+    <div className="relative mx-auto mb-10 max-w-3xl px-[var(--pad)] [--pad:0.5rem] sm:[--pad:1.5rem]">
+      {/* the line runs between the centres of the first and last stops */}
+      <div className="absolute left-[calc(var(--pad)+9px)] right-[calc(var(--pad)+9px)] top-[9px] h-px bg-line" aria-hidden="true" />
       <motion.div
-        className="absolute left-6 top-[9px] h-px origin-left bg-cream"
-        style={{ right: '1.5rem' }}
+        className="absolute left-[calc(var(--pad)+9px)] right-[calc(var(--pad)+9px)] top-[9px] h-px origin-left bg-cream"
         initial={{ scaleX: 0 }}
         animate={{ scaleX: reach / 2 }}
         transition={{ duration: 0.6, ease: SMOOTH }}
@@ -59,7 +59,7 @@ function Path({ active, setActive }: { active: Goal | null; setActive: (g: Goal 
       {!reduced && (
         <motion.span
           className="absolute top-[6px] size-[7px] rounded-full bg-cream"
-          animate={{ left: ['1.5rem', 'calc(100% - 1.5rem)'], opacity: [0, 1, 1, 0] }}
+          animate={{ left: ['calc(var(--pad) + 6px)', 'calc(100% - var(--pad) - 13px)'], opacity: [0, 1, 1, 0] }}
           transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
           aria-hidden="true"
         />
@@ -67,17 +67,21 @@ function Path({ active, setActive }: { active: Goal | null; setActive: (g: Goal 
       <ol className="relative flex justify-between">
         {stops.map((s, i) => {
           const on = i <= reach
+          // end stops align their label inwards so it never runs off a narrow screen
+          const align = i === 0 ? 'items-start text-left' : i === stops.length - 1 ? 'items-end text-right' : 'items-center text-center'
           return (
-            <li key={s.id} className="flex flex-col items-center">
+            <li key={s.id} className={`flex flex-col ${align}`}>
               <button
                 type="button"
                 onMouseEnter={() => setActive(s.id === 'now' ? null : s.id)}
                 onFocus={() => setActive(s.id === 'now' ? null : s.id)}
                 onMouseLeave={() => setActive(null)}
-                className="flex flex-col items-center gap-2 shadow-none hover:shadow-none"
+                onBlur={() => setActive(null)}
+                aria-label={s.id === 'now' ? 'Now: student' : `Highlight goal: ${s.label}`}
+                className={`flex min-h-11 flex-col gap-2 shadow-none hover:shadow-none ${align}`}
               >
                 <motion.span className={`size-[19px] rounded-full border-2 transition-colors duration-300 ${on ? 'border-cream bg-cream' : 'border-line bg-ink'}`} animate={{ scale: i === reach ? 1.25 : 1 }} transition={spring} />
-                <span className={`whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.16em] transition-colors ${on ? 'text-cream' : 'text-muted'}`}>{s.label}</span>
+                <span className={`max-w-[6.5rem] font-mono text-[10px] uppercase tracking-[0.16em] transition-colors sm:max-w-none sm:whitespace-nowrap ${on ? 'text-cream' : 'text-muted'}`}>{s.label}</span>
               </button>
             </li>
           )

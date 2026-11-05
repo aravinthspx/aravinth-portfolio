@@ -1,5 +1,6 @@
 /**
- * Static page background, three quiet layers:
+ * Static page background, four quiet layers:
+ * 0. three very soft colour fields (indigo, mist, peach) for the glass to pick up,
  * 1. a soft grey glow at the top that fades into white,
  * 2. a very faint line grid (stronger every 4 cells) that fades out towards the edges,
  * 3. paper-like grain (the `.grain` overlay rendered in App).
@@ -14,6 +15,10 @@ export function PageBackground() {
   ].join(',')
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
+      {/* low-contrast colour fields that give the glass surfaces something to refract */}
+      <div className="absolute -right-[10%] -top-[15%] size-[55vmax] rounded-full bg-[radial-gradient(closest-side,rgba(67,56,202,0.10),transparent)]" />
+      <div className="absolute -left-[15%] top-[25%] size-[50vmax] rounded-full bg-[radial-gradient(closest-side,rgba(148,178,230,0.16),transparent)]" />
+      <div className="absolute -bottom-[20%] right-[10%] size-[45vmax] rounded-full bg-[radial-gradient(closest-side,rgba(245,214,186,0.18),transparent)]" />
       {/* soft glow from the top */}
       <div className="absolute inset-0 bg-[radial-gradient(80%_55%_at_50%_-5%,rgba(0,0,0,0.075),rgba(0,0,0,0.02)_45%,transparent_75%)]" />
       {/* faint grid, fading out from the top centre */}

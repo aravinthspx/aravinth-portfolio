@@ -147,7 +147,7 @@ export function Nav() {
           className={`mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 rounded-full border pl-1.5 pr-1.5 transition-[filter,background-color,border-color,box-shadow] duration-500 md:h-16 md:pl-2 md:pr-2 ${
             open
               ? 'invert border-transparent bg-transparent shadow-none'
-              : `border-line/80 bg-ink/75 backdrop-blur-xl ${scrolled ? 'shadow-[0_14px_40px_-18px_rgba(0,0,0,0.4)]' : 'shadow-[0_8px_30px_-20px_rgba(0,0,0,0.25)]'}`
+              : `glass ${scrolled ? '[--glass-fill-translucent:rgb(255_255_255/0.72)]' : ''}`
           }`}
         >
           <motion.span className="inline-flex" initial="rest" animate="rest" whileHover="hover" whileFocus="hover">
@@ -170,11 +170,11 @@ export function Nav() {
               const on = active === l.id
               return (
                 <motion.li key={l.hash} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={spring} className="relative">
-                  {on && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-full border border-accent/40 bg-accent/10" transition={spring} aria-hidden="true" />}
+                  {on && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-full bg-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_4px_14px_-6px_rgba(30,27,75,0.35)] ring-1 ring-indigo/20" transition={spring} aria-hidden="true" />}
                   <Link
                     to={{ pathname: '/', hash: l.hash }}
                     aria-current={on ? 'location' : undefined}
-                    className={`group/link relative block rounded-full px-3 py-2 text-[13px] font-medium transition-colors ${on ? 'text-accent' : 'text-cream-2 hover:text-cream'}`}
+                    className={`group/link relative block rounded-full px-3 py-2.5 text-[13px] font-medium transition-colors ${on ? 'text-cream' : 'text-cream-2 hover:text-cream'}`}
                   >
                     {l.label}
                     <span className="absolute inset-x-3 bottom-1 h-px origin-left scale-x-0 bg-cream transition-transform duration-500 group-hover/link:scale-x-100" aria-hidden="true" />
@@ -329,7 +329,7 @@ function MenuButton({ open, onToggle, btnRef }: { open: boolean; onToggle: () =>
     <motion.button
       ref={btnRef}
       type="button"
-      className="group inline-flex h-11 items-center gap-3 rounded-full border border-line bg-ink/60 pl-4 pr-3 backdrop-blur xl:hidden cursor-pointer"
+      className="group glass inline-flex h-11 min-w-11 items-center gap-3 rounded-full pl-4 pr-3 xl:hidden cursor-pointer"
       aria-expanded={open}
       aria-controls="mobile-menu"
       aria-label={open ? 'Close menu' : 'Open menu'}

@@ -1,11 +1,14 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Paper-white surfaces */
-  --color-ink: #ffffff;
-  --color-ink-2: #f7f7f7;
-  --color-ink-3: #efefef;
-  --color-line: #e2e2e2;
+  /* Warm ivory surfaces (the "ink-*" names are historical: they are the light page colours) */
+  --color-ink: #fcfbf8;
+  --color-ink-2: #f5f4f0;
+  --color-ink-3: #ecebe6;
+  --color-line: #e2e0da;
+  /* One restrained cool accent for focus, selection states and background light */
+  --color-indigo: #4338ca;
+  --color-mist: #e8edf7;
   /* Ink-black text and greys */
   --color-cream: #0a0a0a;
   --color-cream-2: #474747;
@@ -23,6 +26,33 @@
   --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Shape scale */
+  --radius-sm: 0.625rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.5rem;
+  --radius-xl: 1.75rem;
+
+  /* Motion scale (CSS side; JS uses SMOOTH / spring from lib/motion) */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 0.2s;
+  --duration-base: 0.35s;
+  --duration-slow: 0.6s;
+}
+
+/*
+ * Liquid-glass material. Used on a handful of surfaces only (header, menu button, hero action
+ * tray, dialogs, the contact card): a translucent fill, a luminous gradient edge, an inner top
+ * highlight and a soft cool shadow. Blur is progressive enhancement; without it (or when the
+ * visitor asks for less transparency / high contrast) the surface turns solid and stays legible.
+ */
+:root {
+  --glass-fill: rgb(252 251 248 / 0.94);
+  --glass-fill-translucent: rgb(255 255 255 / 0.58);
+  --glass-edge: linear-gradient(135deg, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.35) 38%, rgb(10 10 10 / 0.08) 62%, rgb(67 56 202 / 0.22));
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(10 10 10 / 0.03);
+  --glass-shadow: 0 1px 2px rgb(10 10 10 / 0.05), 0 18px 44px -24px rgb(30 27 75 / 0.32);
+  --glass-blur: 18px;
 }
 
 @layer base {
@@ -44,13 +74,17 @@
     overflow-x: hidden;
   }
   ::selection {
-    background: var(--color-accent);
-    color: var(--color-ink);
+    background: var(--color-indigo);
+    color: #ffffff;
   }
   :focus-visible {
-    outline: 2px solid var(--color-warm);
+    outline: 2px solid var(--color-indigo);
     outline-offset: 3px;
     border-radius: 6px;
+  }
+  /* sections focused programmatically after a jump don't need a ring */
+  section[tabindex='-1']:focus {
+    outline: none;
   }
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -109,11 +143,55 @@
   .glow-ring {
     box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 18px 40px -24px rgb(0 0 0 / 0.25);
   }
+  /* Ordinary cards: solid, no blur (blur is reserved for the few glass surfaces below). */
   .panel {
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.92), rgb(249 249 249 / 0.92));
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.96), rgb(250 249 246 / 0.96));
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -20px rgb(0 0 0 / 0.18);
     border: 1px solid var(--color-line);
-    backdrop-filter: blur(8px);
+  }
+
+  .glass,
+  .glass-dialog {
+    border: 1px solid transparent;
+    background:
+      linear-gradient(var(--glass-fill), var(--glass-fill)) padding-box,
+      var(--glass-edge) border-box;
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass {
+      background:
+        linear-gradient(var(--glass-fill-translucent), var(--glass-fill-translucent)) padding-box,
+        var(--glass-edge) border-box;
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.7);
+      backdrop-filter: blur(var(--glass-blur)) saturate(1.7);
+    }
+  }
+  /* dialogs stay nearly opaque for reading; only their backdrop is frosted */
+  .glass-dialog {
+    --glass-fill: rgb(252 251 248 / 0.97);
+  }
+  .glass-dialog::backdrop {
+    background: rgb(20 18 40 / 0.45);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background:
+        linear-gradient(var(--glass-fill), var(--glass-fill)) padding-box,
+        var(--glass-edge) border-box;
+    }
+  }
+  @media (forced-colors: active) {
+    .glass,
+    .glass-dialog {
+      background: Canvas;
+      border: 1px solid CanvasText;
+      box-shadow: none;
+    }
   }
 }
 
