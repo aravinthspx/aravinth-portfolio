@@ -1,10 +1,5 @@
-import { useCallback, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import type { Project } from '../content/projects'
-import { Dialog } from './Dialog'
-import { ProjectLinks } from './ProjectLinks'
-import { ArrowIcon, StatusTag } from './ui'
 import { spring } from '../lib/motion'
 
 /** Segmented control that switches a project preview between the 3D UI view and its architecture. */
@@ -55,89 +50,5 @@ export function ArchitectureView({ project }: { project: Project }) {
         ))}
       </ol>
     </div>
-  )
-}
-
-/** "Quick view" button + dialog with the project's verified details, without leaving the page. */
-export function QuickView({ project }: { project: Project }) {
-  const [open, setOpen] = useState(false)
-  const close = useCallback(() => setOpen(false), [])
-  const green = project.accent === 'green'
-  const proven = project.features.filter((f) => f.status === 'implemented' || f.status === 'documented')
-  const upcoming = project.features.filter((f) => f.status === 'planned' || f.status === 'development')
-
-  return (
-    <>
-      <motion.button
-        type="button"
-        onClick={() => setOpen(true)}
-        whileHover={{ y: -2 }}
-        whileTap={{ scale: 0.95 }}
-        transition={spring}
-        className="inline-flex items-center gap-2 rounded-full border border-line px-4 py-2.5 text-sm font-semibold text-cream-2 transition-colors hover:border-accent/50 hover:text-cream cursor-pointer"
-      >
-        Quick view<span className="sr-only">: {project.name}</span>
-      </motion.button>
-      <Dialog open={open} onClose={close} title={project.name}>
-        {open && (
-          <div className="text-left">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${green ? 'border-leaf/40 bg-leaf/10 text-leaf' : 'border-accent/40 bg-accent/10 text-accent'}`}>{project.type}</span>
-              {project.overview.team && <span className="font-mono text-[11px] text-muted">{project.overview.team}</span>}
-            </div>
-            {project.fullName && <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">{project.fullName}</p>}
-            <p className="mt-2 font-display text-xl font-bold text-cream">{project.caseTitle}</p>
-            <p className="mt-2 text-sm leading-relaxed text-cream-2">{project.summary}</p>
-            {project.overview.context && <p className="mt-2 text-xs text-muted">{project.overview.context}</p>}
-
-            <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">What it does</p>
-            <ul className="mt-2 space-y-2">
-              {proven.map((f) => (
-                <li key={f.label} className="flex flex-wrap items-start justify-between gap-2 text-sm text-cream-2">
-                  <span className="min-w-0 flex-1">
-                    {f.label}
-                    {f.note && <span className="block text-xs text-muted">{f.note}</span>}
-                  </span>
-                  <StatusTag status={f.status} />
-                </li>
-              ))}
-            </ul>
-            {upcoming.length > 0 && (
-              <>
-                <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">Next / in progress</p>
-                <ul className="mt-2 space-y-2">
-                  {upcoming.map((f) => (
-                    <li key={f.label} className="flex flex-wrap items-start justify-between gap-2 text-sm text-cream-2">
-                      <span className="min-w-0 flex-1">{f.label}</span>
-                      <StatusTag status={f.status} />
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-
-            <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">Tech stack</p>
-            <ul className="mt-2 flex flex-wrap gap-1.5">
-              {project.stack.map((s) => (
-                <li key={s} className="rounded-md border border-line bg-ink-3/60 px-2 py-0.5 font-mono text-[11px] text-cream-2">{s}</li>
-              ))}
-            </ul>
-
-            <div className="mt-6">
-              <ProjectLinks links={project.links} name={project.name} compact />
-            </div>
-            <div className="mt-6 border-t border-line pt-5">
-              <Link
-                to={`/work/${project.slug}`}
-                onClick={close}
-                className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-ink ${green ? 'bg-leaf hover:bg-leaf-2' : 'bg-accent hover:bg-accent-2'}`}
-              >
-                Read the full case study <ArrowIcon />
-              </Link>
-            </div>
-          </div>
-        )}
-      </Dialog>
-    </>
   )
 }

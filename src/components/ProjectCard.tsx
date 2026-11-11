@@ -7,7 +7,8 @@ import { hasWebGL, useFinePointer } from '../lib/hooks'
 import { useMotionPref, spring } from '../lib/motion'
 import { ArrowIcon, StatusTag } from './ui'
 import { ProjectLinks } from './ProjectLinks'
-import { ArchitectureView, QuickView, ViewToggle } from './ProjectExtras'
+import { ArchitectureView, ViewToggle } from './ProjectExtras'
+import { ProjectReveal } from './ProjectReveal'
 
 /** Floating project panel: status header, 3D diorama, key facts and a case-study link. */
 export function ProjectCard({ project, index }: { project: Project; index: number }) {
@@ -123,7 +124,7 @@ export function ProjectCard({ project, index }: { project: Project; index: numbe
               <ArrowIcon />
             </Link>
             </motion.span>
-            <QuickView project={project} />
+            <ProjectReveal project={project} />
           </div>
         </div>
       </motion.div>
