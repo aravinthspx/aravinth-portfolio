@@ -433,7 +433,7 @@ export function DoorsSection() {
 
   return (
     <section id="doors" aria-labelledby="doors-title" className="relative px-2 py-10 sm:px-4 md:py-16">
-      <div className="relative overflow-hidden rounded-[2rem] bg-[#0b0b0d] py-20 text-white shadow-[0_40px_120px_-60px_rgba(0,0,0,0.8)] md:rounded-[2.5rem] md:py-28">
+      <div className="relative overflow-hidden rounded-[2rem] bg-[#0b0b0d] py-20 ring-1 ring-white/10 text-white shadow-[0_40px_120px_-60px_rgba(0,0,0,0.8)] md:rounded-[2.5rem] md:py-28">
         {/* soft light and a faint floor line */}
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_50%_at_50%_0%,rgba(255,255,255,0.08),transparent_70%)]" aria-hidden="true" />
         <div className="container-x relative">

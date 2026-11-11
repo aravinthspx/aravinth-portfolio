@@ -8,10 +8,10 @@
  */
 export function PageBackground() {
   const grid = [
-    'linear-gradient(to right, rgba(10,10,10,0.05) 1px, transparent 1px)',
-    'linear-gradient(to bottom, rgba(10,10,10,0.05) 1px, transparent 1px)',
-    'linear-gradient(to right, rgba(10,10,10,0.025) 1px, transparent 1px)',
-    'linear-gradient(to bottom, rgba(10,10,10,0.025) 1px, transparent 1px)',
+    'linear-gradient(to right, color-mix(in srgb, var(--color-cream) 5%, transparent) 1px, transparent 1px)',
+    'linear-gradient(to bottom, color-mix(in srgb, var(--color-cream) 5%, transparent) 1px, transparent 1px)',
+    'linear-gradient(to right, color-mix(in srgb, var(--color-cream) 2.5%, transparent) 1px, transparent 1px)',
+    'linear-gradient(to bottom, color-mix(in srgb, var(--color-cream) 2.5%, transparent) 1px, transparent 1px)',
   ].join(',')
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
@@ -20,7 +20,7 @@ export function PageBackground() {
       <div className="absolute -left-[15%] top-[25%] size-[50vmax] rounded-full bg-[radial-gradient(closest-side,rgba(148,178,230,0.16),transparent)]" />
       <div className="absolute -bottom-[20%] right-[10%] size-[45vmax] rounded-full bg-[radial-gradient(closest-side,rgba(245,214,186,0.18),transparent)]" />
       {/* soft glow from the top */}
-      <div className="absolute inset-0 bg-[radial-gradient(80%_55%_at_50%_-5%,rgba(0,0,0,0.075),rgba(0,0,0,0.02)_45%,transparent_75%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(80%_55%_at_50%_-5%,color-mix(in_srgb,var(--color-cream)_7.5%,transparent),color-mix(in_srgb,var(--color-cream)_2%,transparent)_45%,transparent_75%)]" />
       {/* faint grid, fading out from the top centre */}
       <div
         className="absolute inset-0 [mask-image:radial-gradient(90%_75%_at_50%_0%,black_25%,transparent_80%)]"

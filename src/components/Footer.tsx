@@ -19,10 +19,10 @@ function Letter({ ch, i, px }: { ch: string; i: number; px: MotionValue<number> 
   const near = useTransform(px, (x) => Math.max(0, 1 - Math.abs(x - centre) * 4.5))
   const s = useSpring(near, { stiffness: 220, damping: 22 })
   const y = useTransform(s, [0, 1], ['0%', '-14%'])
-  const fill = useTransform(s, (v) => `rgba(10,10,10,${0.04 + v * 0.96})`)
+  const fill = useTransform(s, (v) => `color-mix(in srgb, var(--color-cream) ${Math.round((0.04 + v * 0.96) * 100)}%, transparent)`)
   const rotate = useTransform(px, (x) => (x - centre) * -18 * Math.max(0, 1 - Math.abs(x - centre) * 4))
   return (
-    <motion.span className="inline-block [-webkit-text-stroke:1.5px_rgba(10,10,10,0.35)]" style={{ y, color: fill, rotate }}>
+    <motion.span className="inline-block [-webkit-text-stroke:1.5px_color-mix(in_srgb,var(--color-cream)_35%,transparent)]" style={{ y, color: fill, rotate }}>
       {ch}
     </motion.span>
   )

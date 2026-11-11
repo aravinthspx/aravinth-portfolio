@@ -8,6 +8,7 @@ import { gmailUrl } from '../lib/email'
 import { CursorPreview, MenuBigNumber, RollText, menuInfo } from './MenuExtras'
 import { GitHubIcon, LinkedInIcon } from './ui'
 import { PaletteButton, useCommandPalette } from './CommandPalette'
+import { RopeSwitch } from './RopeSwitch'
 
 const links = navSections.map((sec) => ({ id: sec.id, hash: `#${sec.id}`, label: sec.label }))
 
@@ -44,7 +45,7 @@ function BrandMark() {
         transition={spring}
         style={{ transformStyle: 'preserve-3d' }}
       >
-        <span className="relative grid size-full place-items-center overflow-hidden rounded-[12.5px] bg-[linear-gradient(160deg,#ffffff_0%,#ececec_75%)]">
+        <span className="relative grid size-full place-items-center overflow-hidden rounded-[12.5px] bg-[linear-gradient(160deg,var(--color-ink)_0%,var(--color-ink-3)_75%)]">
           {/* glass sheen */}
           <span className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/12 to-transparent" />
           <span className="relative font-display text-[15px] font-bold leading-none tracking-[-0.04em]" style={{ transform: 'translateZ(12px)' }}>
@@ -170,7 +171,7 @@ export function Nav() {
               const on = active === l.id
               return (
                 <motion.li key={l.hash} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={spring} className="relative">
-                  {on && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-full bg-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_4px_14px_-6px_rgba(30,27,75,0.35)] ring-1 ring-indigo/20" transition={spring} aria-hidden="true" />}
+                  {on && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-full bg-ink/80 shadow-[inset_0_1px_0_color-mix(in_srgb,white_60%,transparent),0_4px_14px_-6px_rgba(30,27,75,0.35)] ring-1 ring-indigo/20" transition={spring} aria-hidden="true" />}
                   <Link
                     to={{ pathname: '/', hash: l.hash }}
                     aria-current={on ? 'location' : undefined}
@@ -206,6 +207,12 @@ export function Nav() {
 
           <MenuButton open={open} onToggle={() => setOpen((v) => !v)} btnRef={btnRef} />
         </nav>
+        {/* theme pull-cord hangs from the bar's right end */}
+        {!open && (
+          <div className="pointer-events-none relative mx-auto max-w-7xl">
+            <RopeSwitch />
+          </div>
+        )}
       </motion.header>
 
       <AnimatePresence>

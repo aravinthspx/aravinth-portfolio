@@ -104,7 +104,7 @@ function CursorGrid() {
       className="pointer-events-none absolute inset-0 transition-opacity duration-500"
       style={{
         opacity: p ? 1 : 0,
-        backgroundImage: 'radial-gradient(rgba(10,10,10,0.35) 1px, transparent 1.3px)',
+        backgroundImage: 'radial-gradient(color-mix(in srgb, var(--color-cream) 35%, transparent) 1px, transparent 1.3px)',
         backgroundSize: '18px 18px',
         maskImage: mask,
         WebkitMaskImage: mask,
