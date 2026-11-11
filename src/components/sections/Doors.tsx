@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from 'motion/react'
 import { projects, type Project } from '../../content/projects'
 import { certificates, formatDate } from '../../content/certificates'
 import { hackathons } from '../../content/records'
@@ -108,9 +108,63 @@ const DOORS: Door[] = [
 
 /* --------------------------------------------------------------------- door */
 
-function DoorButton({ door, index, opening, onOpen }: { door: Door; index: number; opening: boolean; onOpen: (d: Door, el: HTMLElement) => void }) {
+// a few motes of dust drifting in the doorway light (fixed positions, so renders are stable)
+const DUST = [
+  [22, 70, 0], [38, 82, 1.2], [55, 64, 0.6], [68, 78, 2.1], [30, 56, 1.7], [76, 60, 0.3], [47, 74, 2.6],
+] as const
+
+/**
+ * One door. Its opening is a spring driven by the pointer: the handle jiggles, the door creaks
+ * open (wider the nearer you move to the handle side), light spills out onto the floor and
+ * dust drifts in it, and the room behind shifts with the pointer. Leaving lets it swing shut
+ * with a small bounce and a thud through the frame. Clicking flings it wide open.
+ */
+function DoorButton({ door, index, opening, dimmed, onHover, onOpen }: { door: Door; index: number; opening: boolean; dimmed: boolean; onHover: (id: string | null) => void; onOpen: (d: Door, el: HTMLElement) => void }) {
   const { reduced } = useMotionPref()
   const peek = door.items.find((it) => it.img)?.img
+  const frame = useRef<HTMLSpanElement>(null)
+  const target = useMotionValue(0) // 0 = shut, 1 = fully open
+  const open = useSpring(target, { stiffness: 150, damping: 11, mass: 0.9 })
+  const px = useMotionValue(0) // pointer across the door, -1..1, for the room parallax
+  const spx = useSpring(px, { stiffness: 120, damping: 20 })
+  const [jiggle, setJiggle] = useState(0)
+  const [thud, setThud] = useState(0)
+
+  const rotateY = useTransform(open, (v) => `${v * -104}deg`)
+  const shade = useTransform(open, [0, 1], [0, 0.45]) // the face darkens as it turns from the light
+  const light = useTransform(open, [0, 0.15, 1], [0, 0.6, 1])
+  const beam = useTransform(open, [0, 1], [0.05, 1])
+  const roomX = useTransform(spx, [-1, 1], ['6%', '-6%'])
+  const roomScale = useTransform(open, [0, 1], [1.15, 1])
+
+  // clicking: fling it wide open while the room takes over
+  useEffect(() => {
+    if (opening) target.set(1.05)
+    else target.set(0)
+  }, [opening, target])
+
+  const enter = () => {
+    onHover(door.id)
+    if (reduced) return
+    setJiggle((n) => n + 1)
+    window.setTimeout(() => target.get() < 0.9 && target.set(0.5), 160) // unlatch, then creak open
+  }
+  const move = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (reduced || e.pointerType === 'touch' || !frame.current || opening) return
+    const r = frame.current.getBoundingClientRect()
+    const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))
+    px.set(x * 2 - 1)
+    target.set(0.45 + x * 0.45) // nearer the handle = wider
+  }
+  const leave = () => {
+    onHover(null)
+    px.set(0)
+    if (reduced || opening) return
+    const wasOpen = open.get() > 0.25
+    target.set(0)
+    if (wasOpen) window.setTimeout(() => setThud((n) => n + 1), 260) // it hits the frame
+  }
+
   return (
     <motion.li
       initial={reduced ? false : { opacity: 0, y: 40 }}
@@ -121,31 +175,76 @@ function DoorButton({ door, index, opening, onOpen }: { door: Door; index: numbe
       <button
         type="button"
         onClick={(e) => onOpen(door, e.currentTarget.querySelector('[data-door-frame]') as HTMLElement)}
-        className="group/door block w-full text-left shadow-none outline-offset-8 hover:shadow-none"
+        onPointerEnter={enter}
+        onPointerMove={move}
+        onPointerLeave={leave}
+        onFocus={enter}
+        onBlur={leave}
+        className={`group/door block w-full text-left shadow-none outline-offset-8 transition-[filter,opacity] duration-500 hover:shadow-none ${dimmed ? 'opacity-45 brightness-75 saturate-50' : ''}`}
         aria-label={`Open the ${door.label} door: ${door.items.length} inside`}
       >
-        {/* frame + opening */}
-        <span data-door-frame className="relative block aspect-[3/5] w-full overflow-hidden rounded-t-full border-[6px] border-[#1d1d21] bg-[#121215] [perspective:900px]">
-          {/* the room behind the door: light and a peek at what's inside */}
-          <span className="absolute inset-0" style={{ background: `radial-gradient(120% 80% at 50% 70%, ${door.glow}, transparent 70%)` }} />
-          {peek && <img src={peek.src} alt="" loading="lazy" className="absolute inset-x-[12%] bottom-[18%] w-[76%] rounded-md opacity-90 shadow-2xl" />}
+        {/* frame (shakes a little when the door shuts) */}
+        <motion.span
+          ref={frame}
+          data-door-frame
+          className="relative block aspect-[3/5] w-full overflow-hidden rounded-t-full border-[6px] border-[#1d1d21] bg-[#08080a] [perspective:700px]"
+          animate={thud && !reduced ? { x: thud % 2 ? [0, -2, 2, -1, 0] : [0, 2, -2, 1, 0] } : undefined}
+          transition={{ duration: 0.25 }}
+        >
+          {/* the room: coloured light, parallax depth, the work hung like a picture on the far wall */}
+          <motion.span className="absolute inset-0" style={{ opacity: light }}>
+            <span className="absolute inset-0" style={{ background: `radial-gradient(110% 75% at 50% 65%, ${door.glow}, transparent 72%)` }} />
+            <motion.span className="absolute inset-0" style={{ x: roomX, scale: roomScale }}>
+              {/* far wall + floor perspective lines */}
+              <span className="absolute inset-x-[14%] bottom-[22%] top-[26%] rounded-sm border border-white/10" />
+              <span className="absolute bottom-0 left-0 h-[22%] w-[14%] origin-bottom-left skew-x-[35deg] border-t border-white/10" />
+              {peek && (
+                <span className="absolute inset-x-[20%] top-[38%] rounded-sm bg-[#e8dcc4] p-[3px] shadow-[0_10px_30px_rgba(0,0,0,0.6)]">
+                  <img src={peek.src} alt="" loading="lazy" className="block w-full rounded-[1px]" />
+                </span>
+              )}
+            </motion.span>
+            {/* dust in the light */}
+            {!reduced &&
+              DUST.map(([x, y, d], k) => (
+                <span key={k} className="absolute size-[3px] rounded-full bg-white/70 [animation:door-dust_4.5s_ease-in-out_infinite]" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${d}s` }} />
+              ))}
+          </motion.span>
+
           {/* the door leaf, hinged on the left */}
-          <span
-            className={`absolute inset-0 origin-left rounded-t-full transition-transform duration-700 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] [transform-style:preserve-3d] ${reduced ? '' : 'group-hover/door:[transform:rotateY(-62deg)] group-focus-visible/door:[transform:rotateY(-62deg)]'} ${opening && !reduced ? '[transform:rotateY(-100deg)]' : ''}`}
-            style={{ backgroundColor: door.color, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.12), inset -18px 0 30px -18px rgba(0,0,0,0.6)' }}
+          <motion.span
+            className="absolute inset-0 origin-left rounded-t-full [transform-style:preserve-3d]"
+            style={{ rotateY: reduced ? 0 : rotateY, backgroundColor: door.color, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.12), inset -18px 0 30px -18px rgba(0,0,0,0.6)' }}
           >
+            {/* wood grain sheen */}
+            <span className="absolute inset-0 rounded-t-full bg-[repeating-linear-gradient(90deg,rgba(255,255,255,0.025)_0_2px,transparent_2px_9px)]" />
             {/* panels */}
-            <span className="absolute inset-x-[16%] top-[14%] h-[30%] rounded-t-full border border-white/15" />
-            <span className="absolute inset-x-[16%] bottom-[10%] top-[50%] rounded-sm border border-white/15" />
-            {/* knob */}
-            <span className="absolute right-[12%] top-[52%] size-3 rounded-full bg-[#e8c27a] shadow-[0_0_10px_rgba(232,194,122,0.7)]" />
+            <span className="absolute inset-x-[16%] top-[14%] h-[30%] rounded-t-full border border-white/15 shadow-[inset_0_2px_6px_rgba(0,0,0,0.25)]" />
+            <span className="absolute inset-x-[16%] bottom-[10%] top-[50%] rounded-sm border border-white/15 shadow-[inset_0_2px_6px_rgba(0,0,0,0.25)]" />
+            {/* handle: jiggles before it opens */}
+            <motion.span
+              key={jiggle}
+              className="absolute right-[10%] top-[50%] h-1.5 w-5 origin-right rounded-full bg-[#e8c27a] shadow-[0_0_10px_rgba(232,194,122,0.7)]"
+              animate={jiggle && !reduced ? { rotate: [0, 28, -6, 0] } : undefined}
+              transition={{ duration: 0.35 }}
+            />
+            <span className="absolute right-[10%] top-[50%] size-3 -translate-y-[3px] translate-x-[3px] rounded-full bg-[#d4a85c]" />
             {/* number plate */}
             <span className="absolute left-1/2 top-[30%] -translate-x-1/2 font-mono text-[11px] tracking-[0.3em] text-white/70">0{index + 1}</span>
-          </span>
-        </span>
-        {/* light spilling onto the floor */}
-        <span className="mx-auto mt-1 block h-3 w-3/4 rounded-[50%] opacity-0 blur-md transition-opacity duration-500 group-hover/door:opacity-100 group-focus-visible/door:opacity-100" style={{ background: door.glow }} aria-hidden="true" />
-        <span className="mt-3 block">
+            {/* the door's thickness, seen as it swings */}
+            <span className="absolute right-0 top-[12%] h-[88%] w-[10px] origin-right [transform:rotateY(-90deg)]" style={{ backgroundColor: door.color, filter: 'brightness(0.55)' }} />
+            {/* face darkens as it turns away */}
+            <motion.span className="absolute inset-0 rounded-t-full bg-black" style={{ opacity: shade }} />
+          </motion.span>
+        </motion.span>
+
+        {/* light spilling out across the floor, growing with the opening */}
+        <motion.span
+          className="relative mx-auto -mt-px block h-10 w-full origin-top"
+          style={{ opacity: light, scaleX: beam, background: `linear-gradient(to bottom, ${door.glow}, transparent)`, clipPath: 'polygon(14% 0, 86% 0, 100% 100%, 0 100%)', filter: 'blur(6px)' }}
+          aria-hidden="true"
+        />
+        <span className="-mt-6 block">
           <span className="flex items-baseline justify-between gap-2">
             <span className="font-display text-xl font-bold text-white">{door.label}</span>
             <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/50">{door.items.length} inside</span>
@@ -298,6 +397,7 @@ export function DoorsSection() {
   const opener = useRef<HTMLElement | null>(null)
   const [door, setDoor] = useState<Door | null>(null)
   const [swinging, setSwinging] = useState<string | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
   const [from, setFrom] = useState<Inset | null>(null)
 
   const open = (d: Door, frame: HTMLElement) => {
@@ -345,7 +445,7 @@ export function DoorsSection() {
 
           <ul className="mx-auto mt-14 grid max-w-5xl grid-cols-2 gap-x-5 gap-y-10 sm:gap-x-8 lg:grid-cols-4">
             {DOORS.map((d, i) => (
-              <DoorButton key={d.id} door={d} index={i} opening={swinging === d.id} onOpen={open} />
+              <DoorButton key={d.id} door={d} index={i} opening={swinging === d.id} dimmed={hovered !== null && hovered !== d.id} onHover={setHovered} onOpen={open} />
             ))}
           </ul>
           <div className="mx-auto mt-6 h-px max-w-5xl bg-gradient-to-r from-transparent via-white/15 to-transparent" aria-hidden="true" />
