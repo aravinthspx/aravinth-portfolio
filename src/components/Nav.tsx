@@ -148,7 +148,7 @@ export function Nav() {
           className={`mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 rounded-full border pl-1.5 pr-1.5 transition-[filter,background-color,border-color,box-shadow] duration-500 md:h-16 md:pl-2 md:pr-2 ${
             open
               ? 'invert border-transparent bg-transparent shadow-none'
-              : `glass ${scrolled ? '[--glass-fill-translucent:rgb(255_255_255/0.72)]' : ''}`
+              : `glass ${scrolled ? '[--glass-fill-translucent:color-mix(in_srgb,var(--color-ink)_78%,transparent)]' : ''}`
           }`}
         >
           <motion.span className="inline-flex" initial="rest" animate="rest" whileHover="hover" whileFocus="hover">
