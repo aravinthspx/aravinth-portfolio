@@ -45,7 +45,7 @@ function IntroReveal() {
 function ScrollProgress() {
   const { scrollYProgress } = useScroll()
   const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 30, mass: 0.5 })
-  return <motion.div className="fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-cream" style={{ scaleX }} aria-hidden="true" />
+  return <motion.div className="fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-accent" style={{ scaleX }} aria-hidden="true" />
 }
 
 /** Scrolls to the #section when a hash is present (waits for the new page to mount). */

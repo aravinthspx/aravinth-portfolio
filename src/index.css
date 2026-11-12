@@ -1,19 +1,19 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Warm ivory surfaces (the "ink-*" names are historical: they are the light page colours) */
-  --color-ink: #fcfbf8;
-  --color-ink-2: #f5f4f0;
-  --color-ink-3: #ecebe6;
-  --color-line: #e2e0da;
-  /* One restrained cool accent for focus, selection states and background light */
-  --color-indigo: #4338ca;
-  --color-mist: #e8edf7;
+  /* Black and white: white surfaces (the "ink-*" names are historical: they are the page colours) */
+  --color-ink: #fbfbfa;
+  --color-ink-2: #f4f4f3;
+  --color-ink-3: #ebebea;
+  --color-line: #e0e0de;
+  /* Focus ring: plain black, still clear against white and (via its offset) around black buttons */
+  --color-indigo: #0a0a0a;
+  --color-mist: #efefee;
   /* Ink-black text and greys */
   --color-cream: #0a0a0a;
   --color-cream-2: #474747;
-  --color-muted: #737373;
-  /* Monochrome accents: black (primary), dark grey (secondary), mid grey for "planned" */
+  --color-muted: #6e6e6e;
+  /* Monochrome accents: black (primary), dark grey (secondary), mid greys for status */
   --color-accent: #0a0a0a;
   --color-accent-2: #2e2e2e;
   --color-leaf: #3d3d3d;
@@ -23,7 +23,7 @@
   --color-warn: #4d4d4d;
   --color-bad: #000000;
 
-  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fraunces', ui-serif, Georgia, serif;
   --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
@@ -48,37 +48,37 @@
  */
 /* Dark theme (set on <html data-theme="dark"> by the rope switch or the device setting). */
 :root[data-theme='dark'] {
-  --color-ink: #0b0b0d;
-  --color-ink-2: #141417;
-  --color-ink-3: #1d1d21;
-  --color-line: #2c2c31;
-  --color-cream: #f3f2ef;
-  --color-cream-2: #b9b8b4;
-  --color-muted: #8d8c88;
-  --color-accent: #f3f2ef;
-  --color-accent-2: #d9d8d4;
-  --color-leaf: #cfcecb;
-  --color-leaf-2: #adaca8;
-  --color-warm: #9e9d99;
-  --color-ok: #e4e3df;
-  --color-warn: #c2c1bd;
+  --color-ink: #0b0b0b;
+  --color-ink-2: #141414;
+  --color-ink-3: #1d1d1d;
+  --color-line: #2d2d2d;
+  --color-cream: #f4f4f3;
+  --color-cream-2: #b9b9b8;
+  --color-muted: #8e8e8d;
+  --color-accent: #f4f4f3;
+  --color-accent-2: #d9d9d8;
+  --color-leaf: #cfcfce;
+  --color-leaf-2: #adadac;
+  --color-warm: #9e9e9d;
+  --color-ok: #e4e4e3;
+  --color-warn: #c2c2c1;
   --color-bad: #ffffff;
-  --color-indigo: #a5b4fc;
-  --color-mist: #1a1d26;
-  --glass-fill: rgb(22 22 26 / 0.95);
-  --glass-fill-translucent: rgb(24 24 30 / 0.55);
-  --glass-edge: linear-gradient(135deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.05) 40%, rgb(255 255 255 / 0.03) 62%, rgb(165 180 252 / 0.3));
+  --color-indigo: #f4f4f3;
+  --color-mist: #1a1a1a;
+  --glass-fill: rgb(22 22 22 / 0.95);
+  --glass-fill-translucent: rgb(26 26 26 / 0.58);
+  --glass-edge: linear-gradient(135deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.05) 40%, rgb(255 255 255 / 0.03) 62%, rgb(255 255 255 / 0.18));
   --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(0 0 0 / 0.3);
   --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 18px 44px -20px rgb(0 0 0 / 0.8);
   color-scheme: dark;
 }
 
 :root {
-  --glass-fill: rgb(252 251 248 / 0.94);
-  --glass-fill-translucent: rgb(255 255 255 / 0.58);
-  --glass-edge: linear-gradient(135deg, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.35) 38%, rgb(10 10 10 / 0.08) 62%, rgb(67 56 202 / 0.22));
+  --glass-fill: rgb(251 251 250 / 0.95);
+  --glass-fill-translucent: rgb(255 255 255 / 0.62);
+  --glass-edge: linear-gradient(135deg, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.35) 38%, rgb(10 10 10 / 0.08) 62%, rgb(10 10 10 / 0.16));
   --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(10 10 10 / 0.03);
-  --glass-shadow: 0 1px 2px rgb(10 10 10 / 0.05), 0 18px 44px -24px rgb(30 27 75 / 0.32);
+  --glass-shadow: 0 1px 2px rgb(10 10 10 / 0.05), 0 18px 44px -24px rgb(10 10 10 / 0.3);
   --glass-blur: 18px;
 }
 
@@ -101,8 +101,8 @@
     overflow-x: hidden;
   }
   ::selection {
-    background: var(--color-indigo);
-    color: #ffffff;
+    background: var(--color-accent);
+    color: var(--color-ink);
   }
   :focus-visible {
     outline: 2px solid var(--color-indigo);
@@ -236,6 +236,12 @@
   mix-blend-mode: normal;
 }
 
+/* background colour fields wandering slowly around the page */
+@keyframes bg-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(6vw, 4vh) scale(1.08); }
+  66% { transform: translate(-4vw, 7vh) scale(0.94); }
+}
 @keyframes marquee {
   to { transform: translateX(-50%); }
 }

@@ -19,7 +19,7 @@ const effective = (): Theme => saved() ?? (mq().matches ? 'dark' : 'light')
 /** Applies a theme to <html> and the browser chrome colour. */
 export function applyTheme(t: Theme) {
   document.documentElement.setAttribute('data-theme', t)
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#0b0b0d' : '#fcfbf8')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#0b0b0b' : '#fbfbfa')
 }
 
 /** Current theme plus a toggle that saves the choice. Kept in sync across components and tabs. */

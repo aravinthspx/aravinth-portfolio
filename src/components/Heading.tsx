@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Reveal } from './ui'
 import { SMOOTH } from '../lib/motion'
+import { Spark } from './Spark'
 
 /** Title words rise one after another from behind a mask and come into focus. */
 export function BounceWords({ text, delay = 0.08 }: { text: string; delay?: number }) {
@@ -30,25 +31,37 @@ export function BounceWords({ text, delay = 0.08 }: { text: string; delay?: numb
   )
 }
 
-/** Centred section heading: glowing pill eyebrow, big title, accent bar. */
+/** Hand-drawn clay underline that draws itself in from left to right. */
+export function Squiggle({ className = 'mx-auto mt-4 h-3 w-28', delay = 0.45 }: { className?: string; delay?: number }) {
+  return (
+    <svg viewBox="0 0 120 12" preserveAspectRatio="none" className={`${className} overflow-visible text-accent`} aria-hidden="true">
+      <motion.path
+        d="M2 8 C 18 2, 30 2, 44 7 S 70 12, 84 6 S 108 2, 118 6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+        initial={{ pathLength: 0, opacity: 0 }}
+        whileInView={{ pathLength: 1, opacity: 1 }}
+        viewport={{ once: true }}
+        transition={{ pathLength: { duration: 1.1, delay, ease: SMOOTH }, opacity: { duration: 0.2, delay } }}
+      />
+    </svg>
+  )
+}
+
+/** Centred section heading: spark eyebrow, big serif title rising word by word, hand-drawn underline. */
 export function Heading({ pill, title, id, children }: { pill: string; title: ReactNode; id: string; children?: ReactNode }) {
   return (
     <Reveal className="mx-auto mb-12 max-w-3xl text-center md:mb-16">
       <p className="inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent/5 px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-accent">
-        <span className="size-1.5 rounded-full bg-accent shadow-[0_0_8px_rgba(0,0,0,0.27)]" aria-hidden="true" />
+        <Spark />
         {pill}
       </p>
-      <h2 id={id} className="mt-5 font-display text-3xl font-bold tracking-tight text-cream sm:text-4xl md:text-5xl">
+      <h2 id={id} className="mt-5 font-display text-4xl font-semibold tracking-tight text-cream sm:text-5xl md:text-6xl">
         {typeof title === 'string' ? <BounceWords text={title} /> : title}
       </h2>
-      <motion.span
-        className="mx-auto mt-5 block h-1 w-16 origin-left rounded-full bg-gradient-to-r from-accent to-leaf"
-        initial={{ scaleX: 0 }}
-        whileInView={{ scaleX: 1 }}
-        viewport={{ once: true }}
-        transition={{ duration: 1.2, delay: 0.45, ease: SMOOTH }}
-        aria-hidden="true"
-      />
+      <Squiggle />
       {children && <div className="mt-5 text-lg leading-relaxed text-cream-2">{children}</div>}
     </Reveal>
   )
