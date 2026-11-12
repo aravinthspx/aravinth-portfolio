@@ -236,6 +236,24 @@
   mix-blend-mode: normal;
 }
 
+/* doors: light breathing under the door, the arch glow, and fireflies */
+@keyframes door-gap {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@keyframes door-breathe {
+  0%, 100% { opacity: 0.06; }
+  50% { opacity: 0.2; }
+}
+@keyframes door-fly {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: 0.9; }
+  40% { transform: translate(18px, -24px); opacity: 0.3; }
+  60% { opacity: 1; }
+  80% { transform: translate(-14px, -42px); opacity: 0.6; }
+  100% { transform: translate(6px, -60px); opacity: 0; }
+}
+
 /* dust motes drifting up through a doorway's light */
 @keyframes door-dust {
   0%, 100% { transform: translate(0, 0); opacity: 0; }
