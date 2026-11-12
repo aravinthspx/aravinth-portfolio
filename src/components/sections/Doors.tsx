@@ -253,7 +253,8 @@ function Room({ door, onClose }: { door: Door; onClose: () => void }) {
       className="h-full overflow-y-auto bg-[#0b0b0d] text-white"
       initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 1.12 }}
       animate={{ opacity: 1, scale: 1 }}
-      exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+      // leaving: the room shrinks back into the doorway as the view pulls out
+      exit={reduced ? { opacity: 0, transition: { duration: 0.2 } } : { opacity: 0, scale: 0.82, transition: { duration: 0.4, ease: [0.55, 0, 0.75, 0] } }}
       transition={{ duration: reduced ? 0.2 : 0.7, ease: SMOOTH }}
       onKeyDown={(e) => {
         if (e.target instanceof HTMLElement && e.target.closest('[data-room-list]') && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
@@ -372,8 +373,9 @@ const ZOOM_S = 1.05 // how long the walk through the doorway takes
  * "Magic happens behind the doors", as in the reel: four dark doors. Hover one and it lights up
  * in its colour while the others fall back, with a card of what's inside. Click and you go in:
  * the door swings open and the view pushes straight through the doorway, then the room (a
- * full-screen page of that category's work) takes over. Escape / Back returns you to the doors
- * with focus on the one you entered. With reduced motion the room simply fades in.
+ * full-screen page of that category's work) takes over. Escape / Back plays it in reverse: the
+ * room shrinks into the doorway and the view pulls back out to the row of doors, focus on the one
+ * you entered. With reduced motion the room simply fades in and out.
  */
 export function DoorsSection() {
   const { reduced } = useMotionPref()
@@ -382,22 +384,43 @@ export function DoorsSection() {
   const stage = useRef<HTMLUListElement>(null)
   const [door, setDoor] = useState<Door | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
-  const [entering, setEntering] = useState<string | null>(null)
+  // the walk: idle → entering (push through the doorway) → inside (room on top, doors held
+  // zoomed in behind it) → leaving (pull back out through the doorway) → idle
+  const [phase, setPhase] = useState<'idle' | 'entering' | 'inside' | 'leaving'>('idle')
+  const [active, setActive] = useState<string | null>(null)
   const [origin, setOrigin] = useState({ x: 0.5, y: 0.5 })
+  const busy = phase !== 'idle'
 
   const enter = (d: Door, frame: HTMLElement) => {
-    if (entering) return
+    if (busy) return
     opener.current = frame.closest('button')
     if (reduced) return setDoor(d)
     // zoom towards the middle of this doorway
     const s = stage.current?.getBoundingClientRect()
     const r = frame.getBoundingClientRect()
     if (s) setOrigin({ x: (r.left + r.width / 2 - s.left) / s.width, y: (r.top + r.height * 0.55 - s.top) / s.height })
-    setHovered(d.id)
-    setEntering(d.id)
-    window.setTimeout(() => setDoor(d), (0.3 + ZOOM_S) * 1000)
+    setActive(d.id)
+    setPhase('entering')
+    window.setTimeout(() => {
+      setDoor(d)
+      setPhase('inside')
+    }, (0.3 + ZOOM_S) * 1000)
   }
-  const close = useCallback(() => setDoor(null), [])
+
+  // "Back to all doors": the room shrinks back into the doorway, then the view pulls out
+  const close = useCallback(() => {
+    setDoor(null)
+    if (reduced) return
+    setPhase('leaving')
+    window.setTimeout(() => setPhase('idle'), (0.35 + ZOOM_S + 0.15) * 1000)
+  }, [reduced])
+
+  useEffect(() => {
+    if (phase === 'idle') {
+      setActive(null)
+      setHovered(null)
+    }
+  }, [phase])
 
   useEffect(() => {
     const d = dlg.current
@@ -405,30 +428,38 @@ export function DoorsSection() {
     if (!d.open) d.showModal()
     d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
     document.body.style.overflow = 'hidden'
-    setEntering(null) // the room now covers everything; reset the doors behind it
-    setHovered(null)
     const onCancel = (e: Event) => {
       e.preventDefault()
-      setDoor(null)
+      close()
     }
     d.addEventListener('cancel', onCancel)
     return () => d.removeEventListener('cancel', onCancel)
-  }, [door])
+  }, [door, close])
 
   const finished = () => {
     dlg.current?.close()
     document.body.style.overflow = ''
-    opener.current?.focus()
+    opener.current?.focus({ preventScroll: true })
   }
 
-  const going = DOORS.find((d) => d.id === entering)
+  const going = DOORS.find((d) => d.id === active)
+  // the row of doors: pushed in while entering, held while inside, eased back out when leaving
+  const zoom =
+    phase === 'entering'
+      ? { scale: 9, transition: { delay: 0.3, duration: ZOOM_S, ease: [0.7, 0, 0.84, 0] as const } }
+      : phase === 'inside'
+        ? { scale: 9, transition: { duration: 0 } }
+        : phase === 'leaving'
+          ? { scale: 1, transition: { delay: 0.35, duration: ZOOM_S, ease: [0.16, 1, 0.3, 1] as const } }
+          : { scale: 1, transition: { duration: 0 } }
+  const hideText = phase === 'entering' || phase === 'inside'
 
   return (
     <section id="doors" aria-labelledby="doors-title" className="relative px-2 py-10 sm:px-4 md:py-16">
       <div className="relative overflow-hidden rounded-[2rem] bg-[#0b0b0d] py-20 text-white shadow-[0_40px_120px_-60px_rgba(0,0,0,0.8)] ring-1 ring-white/10 md:rounded-[2.5rem] md:py-28">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_50%_at_50%_0%,rgba(255,255,255,0.07),transparent_70%)]" aria-hidden="true" />
         <div className="container-x relative">
-          <motion.div animate={{ opacity: entering ? 0 : 1 }} transition={{ duration: 0.3 }}>
+          <motion.div animate={{ opacity: hideText ? 0 : 1 }} transition={{ duration: 0.4, delay: phase === 'leaving' ? 0.9 : 0 }}>
             <p className="text-center font-mono text-[11px] uppercase tracking-[0.3em] text-white/50">Behind the doors</p>
             <h2 id="doors-title" className="mx-auto mt-4 max-w-3xl text-center font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
               Magic happens behind the doors.
@@ -440,24 +471,24 @@ export function DoorsSection() {
             ref={stage}
             className="mx-auto mt-14 grid max-w-5xl grid-cols-2 gap-x-5 gap-y-10 sm:gap-x-8 lg:grid-cols-4"
             style={{ originX: origin.x, originY: origin.y }}
-            animate={entering ? { scale: 9, transition: { delay: 0.3, duration: ZOOM_S, ease: [0.7, 0, 0.84, 0] } } : { scale: 1, transition: { duration: 0 } }}
-            onMouseLeave={() => !entering && setHovered(null)}
+            animate={zoom}
+            onMouseLeave={() => !busy && setHovered(null)}
           >
             {DOORS.map((d, i) => (
               <DoorButton
                 key={d.id}
                 door={d}
                 index={i}
-                lit={hovered === d.id || entering === d.id}
-                faded={(hovered !== null && hovered !== d.id) || (entering !== null && entering !== d.id)}
-                entering={entering === d.id}
-                onHover={(id) => !entering && setHovered(id)}
+                lit={hovered === d.id || active === d.id}
+                faded={(hovered !== null && hovered !== d.id) || (active !== null && active !== d.id)}
+                entering={active === d.id && phase !== 'idle'}
+                onHover={(id) => !busy && setHovered(id)}
                 onEnter={enter}
               />
             ))}
           </motion.ul>
 
-          <motion.div className="mt-20 flex flex-col items-center gap-6 text-center" animate={{ opacity: entering ? 0 : 1 }} transition={{ duration: 0.3 }}>
+          <motion.div className="mt-20 flex flex-col items-center gap-6 text-center" animate={{ opacity: hideText ? 0 : 1 }} transition={{ duration: 0.4, delay: phase === 'leaving' ? 0.9 : 0 }}>
             <p className="font-display text-3xl font-bold leading-tight sm:text-5xl">
               Got an idea?
               <br />
@@ -470,14 +501,19 @@ export function DoorsSection() {
         </div>
       </div>
 
-      {/* as the view reaches the doorway, its light fills the screen */}
+      {/* the doorway's light: fills the screen as you reach it, and clears as you step back out */}
       <AnimatePresence>
-        {going && (
+        {going && phase !== 'idle' && (
           <motion.div
+            key={going.id}
             className="pointer-events-none fixed inset-0 z-[80]"
             style={{ background: `radial-gradient(circle at 50% 50%, ${solid(going.glow)}, #0b0b0d 75%)` }}
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { delay: 0.3 + ZOOM_S * 0.7, duration: ZOOM_S * 0.35 } }}
+            animate={
+              phase === 'leaving'
+                ? { opacity: 0, transition: { delay: 0.3, duration: 0.5 } }
+                : { opacity: 1, transition: { delay: 0.3 + ZOOM_S * 0.7, duration: ZOOM_S * 0.35 } }
+            }
             exit={{ opacity: 0, transition: { duration: 0.2 } }}
             aria-hidden="true"
           />
