@@ -54,5 +54,5 @@ export const useMotionPref = () => useContext(Ctx)
 /** Smooth ease-out (quint): fast start, long soft landing. Used for every entrance. */
 export const SMOOTH = [0.22, 1, 0.36, 1] as const
 
-/** Hover/press and layout spring: critically damped, so it glides into place without bouncing. */
-export const spring = { type: 'spring', stiffness: 260, damping: 32, mass: 0.9 } as const
+/** Hover/press and layout spring: soft and critically damped, so it glides into place without bouncing. */
+export const spring = { type: 'spring', stiffness: 190, damping: 28, mass: 1 } as const

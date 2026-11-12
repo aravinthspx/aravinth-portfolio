@@ -150,7 +150,7 @@ function DoorButton({
         onPointerLeave={() => onHover(null)}
         onFocus={() => onHover(door.id)}
         onBlur={() => onHover(null)}
-        animate={{ opacity: faded ? 0.18 : 1, scale: lit ? 1.04 : 1, filter: faded ? 'blur(1.5px)' : 'blur(0px)' }}
+        animate={{ opacity: faded ? 0.18 : 1, scale: lit ? 1.04 : 1 }}
         transition={{ duration: 0.5, ease: SMOOTH }}
         className="block w-full text-left shadow-none outline-offset-8 hover:shadow-none"
         aria-label={`${door.label}: ${door.items.length} inside. Enter`}

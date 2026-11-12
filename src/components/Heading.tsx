@@ -19,7 +19,7 @@ export function BounceWords({ text, delay = 0.08 }: { text: string; delay?: numb
         <span key={i} className="inline-block overflow-hidden pb-[0.12em] align-bottom" aria-hidden="true">
           <motion.span
             className="inline-block"
-            variants={{ hidden: { y: '110%', opacity: 0, filter: 'blur(6px)' }, show: { y: '0%', opacity: 1, filter: 'blur(0px)', transition: { duration: 1, ease: SMOOTH } } }}
+            variants={{ hidden: { y: '110%', opacity: 0 }, show: { y: '0%', opacity: 1, transition: { duration: 1, ease: SMOOTH } } }}
           >
             {w}
             {i < words.length - 1 ? ' ' : ''}

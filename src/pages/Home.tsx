@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { SMOOTH, spring, useMotionPref } from '../lib/motion'
 import { profile, facts } from '../content/profile'
@@ -66,8 +66,8 @@ function NameLetter({ ch, muted }: { ch: string; muted: boolean }) {
     <motion.span
       className={`inline-block cursor-grab active:cursor-grabbing ${muted ? 'text-muted' : 'text-cream'}`}
       variants={{
-        hidden: { y: '105%', opacity: 0, filter: 'blur(10px)' },
-        show: { y: '0%', opacity: 1, filter: 'blur(0px)', transition: { duration: 1.1, ease: SMOOTH } },
+        hidden: { y: '105%', opacity: 0 },
+        show: { y: '0%', opacity: 1, transition: { duration: 1.1, ease: SMOOTH } },
       }}
       drag={!reduced}
       dragSnapToOrigin
@@ -83,27 +83,47 @@ function NameLetter({ ch, muted }: { ch: string; muted: boolean }) {
   )
 }
 
-/** Dot grid that brightens in a soft circle around the cursor. */
+/**
+ * Dot grid that brightens in a soft circle around the cursor. The cursor position goes
+ * straight into CSS variables (once per frame), so moving the mouse never re-renders React.
+ */
 function CursorGrid() {
   const { reduced } = useMotionPref()
-  const [p, setP] = useState<{ x: number; y: number } | null>(null)
+  const el = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (reduced) return
+    let raf = 0
+    let x = -999
+    let y = -999
+    const paint = () => {
+      raf = 0
+      const d = el.current
+      if (!d) return
+      d.style.setProperty('--gx', `${x}px`)
+      d.style.setProperty('--gy', `${y}px`)
+      d.style.opacity = y < 0 ? '0' : '1'
+    }
     const on = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return
-      if (window.scrollY > window.innerHeight) return setP(null)
-      setP({ x: e.clientX, y: e.clientY + window.scrollY })
+      const r = el.current?.getBoundingClientRect()
+      if (!r) return
+      x = e.clientX - r.left
+      y = e.clientY - r.top > r.height ? -999 : e.clientY - r.top
+      if (!raf) raf = requestAnimationFrame(paint)
     }
     window.addEventListener('pointermove', on, { passive: true })
-    return () => window.removeEventListener('pointermove', on)
+    return () => {
+      window.removeEventListener('pointermove', on)
+      cancelAnimationFrame(raf)
+    }
   }, [reduced])
   if (reduced) return null
-  const mask = `radial-gradient(240px circle at ${p?.x ?? -999}px ${p?.y ?? -999}px, black 0%, transparent 100%)`
+  const mask = 'radial-gradient(240px circle at var(--gx, -999px) var(--gy, -999px), black 0%, transparent 100%)'
   return (
     <div
-      className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+      ref={el}
+      className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500"
       style={{
-        opacity: p ? 1 : 0,
         backgroundImage: 'radial-gradient(color-mix(in srgb, var(--color-cream) 35%, transparent) 1px, transparent 1.3px)',
         backgroundSize: '18px 18px',
         maskImage: mask,
@@ -115,7 +135,7 @@ function CursorGrid() {
 }
 
 const ease = SMOOTH
-const rise = (delay: number) => ({ initial: { opacity: 0, y: 24, filter: 'blur(6px)' }, animate: { opacity: 1, y: 0, filter: 'blur(0px)' }, transition: { duration: 1, delay, ease } })
+const rise = (delay: number) => ({ initial: { opacity: 0, y: 24 }, animate: { opacity: 1, y: 0 }, transition: { duration: 1, delay, ease } })
 
 function Hero() {
   return (

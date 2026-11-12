@@ -29,11 +29,12 @@ function onAnchorClick(e: MouseEvent) {
  */
 export function startSmoothScroll() {
   lenis = new Lenis({
-    duration: 1.15,
-    easing: (t) => 1 - Math.pow(1 - t, 4),
+    // lerp (a continuous glide toward the target) feels smoother than a fixed duration,
+    // which restarts its curve on every wheel tick
+    lerp: 0.085,
     smoothWheel: true,
-    wheelMultiplier: 0.95,
-    touchMultiplier: 1.4,
+    wheelMultiplier: 1,
+    touchMultiplier: 1.2,
   })
   let raf = requestAnimationFrame(function loop(time) {
     lenis?.raf(time)
@@ -57,7 +58,7 @@ export function startSmoothScroll() {
 export function scrollToTarget(target: HTMLElement | 0, opts: { immediate?: boolean } = {}) {
   if (lenis) {
     // force: also works in the instant a closing menu/dialog still has the page paused.
-    lenis.scrollTo(target, { offset: target === 0 ? 0 : -80, immediate: opts.immediate, duration: 1.3, force: true })
+    lenis.scrollTo(target, { offset: target === 0 ? 0 : -80, immediate: opts.immediate, duration: 1.4, easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), force: true })
     return
   }
   if (target === 0) window.scrollTo(0, 0)

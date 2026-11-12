@@ -214,7 +214,7 @@ export function FocusCards() {
           <motion.span key={active} className="absolute inset-x-0 top-0 h-0.5 origin-left bg-cream/70" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 4.5, ease: 'linear' }} aria-hidden="true" />
         )}
         <AnimatePresence mode="wait">
-          <motion.div key={current.id} initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -10, filter: 'blur(4px)' }} transition={{ duration: 0.35, ease: SMOOTH }}>
+          <motion.div key={current.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35, ease: SMOOTH }}>
             <div className="flex items-center gap-3">
               <span className="grid size-12 place-items-center rounded-2xl bg-cream text-ink">
                 <Icon name={current.icon} className="size-6" />

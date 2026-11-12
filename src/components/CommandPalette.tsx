@@ -82,8 +82,8 @@ function RotatingHint() {
           <motion.span
             key={HINTS[i]}
             className="inline-block font-semibold text-cream-2"
-            initial={{ y: '100%', opacity: 0, filter: 'blur(4px)' }}
-            animate={{ y: '0%', opacity: 1, filter: 'blur(0px)', transition: { duration: 0.5, ease: SMOOTH } }}
+            initial={{ y: '100%', opacity: 0 }}
+            animate={{ y: '0%', opacity: 1, transition: { duration: 0.5, ease: SMOOTH } }}
             exit={{ y: '-100%', opacity: 0, transition: { duration: 0.35, ease: SMOOTH } }}
           >
             “{HINTS[i]}”
@@ -104,9 +104,9 @@ function PreviewPanel({ item }: { item: Item | undefined }) {
           <motion.div
             key={item.id}
             className="absolute inset-0 flex flex-col p-4"
-            initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.45, ease: SMOOTH } }}
-            exit={{ opacity: 0, y: -12, filter: 'blur(4px)', transition: { duration: 0.25 } }}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease: SMOOTH } }}
+            exit={{ opacity: 0, y: -12, transition: { duration: 0.25 } }}
           >
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">{item.group}</p>
             <div className="mt-3 overflow-hidden rounded-xl border border-line bg-ink">
@@ -263,9 +263,9 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
         {open && (
           <motion.div
             className="fixed inset-0 z-[80] flex items-start justify-center bg-ink/60 px-3 pt-[10vh]"
-            initial={{ opacity: 0, backdropFilter: 'blur(0px)' }}
-            animate={{ opacity: 1, backdropFilter: 'blur(8px)', transition: { duration: 0.35 } }}
-            exit={{ opacity: 0, backdropFilter: 'blur(0px)', transition: { duration: 0.3, delay: 0.05 } }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: 0.35 } }}
+            exit={{ opacity: 0, transition: { duration: 0.3, delay: 0.05 } }}
             onMouseDown={(e) => e.target === e.currentTarget && close()}
           >
             <motion.div
@@ -273,9 +273,9 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
               aria-modal="true"
               aria-label="Command palette"
               className="w-full max-w-3xl overflow-hidden rounded-2xl border border-line bg-ink shadow-[0_40px_120px_-30px_rgba(0,0,0,0.55)]"
-              initial={{ opacity: 0, y: -28, scale: 0.94, filter: 'blur(10px)' }}
-              animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', transition: { duration: 0.55, ease: SMOOTH } }}
-              exit={{ opacity: 0, y: -16, scale: 0.97, filter: 'blur(6px)', transition: { duration: 0.25, ease: SMOOTH } }}
+              initial={{ opacity: 0, y: -28, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.55, ease: SMOOTH } }}
+              exit={{ opacity: 0, y: -16, scale: 0.97, transition: { duration: 0.25, ease: SMOOTH } }}
               onKeyDown={onKeyDown}
             >
               <div className="relative flex items-center gap-3 border-b border-line px-4">

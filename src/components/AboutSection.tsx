@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { motion, useScroll, useSpring, useTransform } from 'motion/react'
 import { profile, about } from '../content/profile'
 import { projects } from '../content/projects'
@@ -109,7 +109,15 @@ function PortraitBackdrop() {
   const p = profile.portrait!
   const { reduced } = useMotionPref()
   const box = useRef<HTMLDivElement>(null)
-  const [spot, setSpot] = useState<{ x: number; y: number } | null>(null)
+  const colour = useRef<HTMLDivElement>(null)
+  // the spotlight position goes straight into CSS variables, so the photo never re-renders on mouse move
+  const moveSpot = (x: number, y: number, on: boolean) => {
+    const c = colour.current
+    if (!c) return
+    c.style.setProperty('--spot-x', `${x}px`)
+    c.style.setProperty('--spot-y', `${y}px`)
+    c.style.opacity = on ? '1' : '0'
+  }
   const { scrollYProgress } = useScroll({ target: box, offset: ['start end', 'end start'] })
   const y = useSpring(useTransform(scrollYProgress, [0, 1], reduced ? [0, 0] : [70, -70]), { stiffness: 70, damping: 26 })
   const scale = useTransform(scrollYProgress, [0, 0.5, 1], reduced ? [1, 1, 1] : [1.08, 1, 1.03])
@@ -138,20 +146,20 @@ function PortraitBackdrop() {
       onPointerMove={(e) => {
         if (e.pointerType === 'touch') return
         const r = e.currentTarget.getBoundingClientRect()
-        setSpot({ x: e.clientX - r.left, y: e.clientY - r.top })
+        moveSpot(e.clientX - r.left, e.clientY - r.top, true)
       }}
-      onPointerLeave={() => setSpot(null)}
+      onPointerLeave={() => moveSpot(0, 0, false)}
     >
       {photo(p.src, p.alt, { srcSet: p.srcSet })}
 
       {/* colour copy, moving identically, visible only in a soft circle under the cursor */}
       {p.colorSrc && (
         <div
-          className="absolute inset-0 transition-opacity duration-500"
+          ref={colour}
+          className="absolute inset-0 opacity-0 transition-opacity duration-500"
           style={{
-            opacity: spot ? 1 : 0,
-            maskImage: `radial-gradient(150px circle at ${spot?.x ?? 0}px ${spot?.y ?? 0}px, black 45%, transparent 100%)`,
-            WebkitMaskImage: `radial-gradient(150px circle at ${spot?.x ?? 0}px ${spot?.y ?? 0}px, black 45%, transparent 100%)`,
+            maskImage: 'radial-gradient(150px circle at var(--spot-x, 0px) var(--spot-y, 0px), black 45%, transparent 100%)',
+            WebkitMaskImage: 'radial-gradient(150px circle at var(--spot-x, 0px) var(--spot-y, 0px), black 45%, transparent 100%)',
           }}
           aria-hidden="true"
         >
