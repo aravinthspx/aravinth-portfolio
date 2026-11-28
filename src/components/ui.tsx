@@ -38,9 +38,9 @@ export const ExternalIcon = ({ className = 'size-4' }: IconProps) => (
 const btnBase =
   'inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold tracking-wide select-none cursor-pointer'
 const variants = {
-  primary: 'bg-cream text-ink shadow-[0_12px_40px_-14px_rgba(239,239,239,0.45)] hover:bg-accent-2',
+  primary: 'bg-cream text-ink shadow-[0_12px_32px_-16px_rgba(0,0,0,0.5)] hover:bg-accent-2',
   ghost: 'border border-line text-cream hover:border-accent-2 hover:text-cream bg-ink-2/60 backdrop-blur',
-  accent: 'bg-accent text-ink shadow-[0_12px_40px_-14px_rgba(205,205,205,0.6)] hover:bg-accent-2',
+  accent: 'bg-accent text-ink shadow-[0_12px_40px_-16px_color-mix(in_srgb,var(--color-accent)_70%,transparent)] hover:bg-accent-2',
 }
 type Variant = keyof typeof variants
 const press = { whileHover: { y: -2, scale: 1.03 }, whileTap: { scale: 0.95, y: 0 }, transition: spring }

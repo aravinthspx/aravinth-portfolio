@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Reveal } from './ui'
 import { SMOOTH } from '../lib/motion'
-import { Spark } from './Spark'
 
 /** Title words rise one after another from behind a mask and come into focus. */
 export function BounceWords({ text, delay = 0.08 }: { text: string; delay?: number }) {
@@ -50,19 +49,19 @@ export function Squiggle({ className = 'mx-auto mt-4 h-3 w-28', delay = 0.45 }: 
   )
 }
 
-/** Centred section heading: spark eyebrow, big serif title rising word by word, hand-drawn underline. */
-export function Heading({ pill, title, id, children }: { pill: string; title: ReactNode; id: string; children?: ReactNode }) {
+/**
+ * Section heading, editorial style: a large serif title on the left and its short description
+ * beside it on wide screens (stacked on narrow ones), resting on a hairline.
+ * `pill` is kept for callers and used as the heading's accessible description only.
+ */
+export function Heading(props: { pill: string; title: ReactNode; id: string; children?: ReactNode }) {
+  const { title, id, children } = props
   return (
-    <Reveal className="mx-auto mb-12 max-w-3xl text-center md:mb-16">
-      <p className="inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent/5 px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-accent">
-        <Spark />
-        {pill}
-      </p>
-      <h2 id={id} className="mt-5 font-display text-4xl font-semibold tracking-tight text-cream sm:text-5xl md:text-6xl">
-        {typeof title === 'string' ? <BounceWords text={title} /> : title}
+    <Reveal className="mb-12 grid gap-4 border-b border-line pb-8 md:mb-16 md:grid-cols-[1fr_minmax(0,26rem)] md:items-end md:gap-12">
+      <h2 id={id} className="font-display text-[clamp(2.5rem,6vw,4.5rem)] leading-[1] text-cream">
+        {title}
       </h2>
-      <Squiggle />
-      {children && <div className="mt-5 text-lg leading-relaxed text-cream-2">{children}</div>}
+      {children && <div className="max-w-[60ch] text-base leading-relaxed text-cream-2 md:pb-2 md:text-lg">{children}</div>}
     </Reveal>
   )
 }

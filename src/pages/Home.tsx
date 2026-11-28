@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { SMOOTH, spring, useMotionPref } from '../lib/motion'
+import { useState } from 'react'
+import { motion } from 'motion/react'
+import { SMOOTH, useMotionPref } from '../lib/motion'
 import { profile, facts } from '../content/profile'
 import { FocusCards } from '../components/FocusCards'
 import { Journey } from '../components/Journey'
-import { Tilt3D } from '../components/HeroStage'
 import { HeroShowcase } from '../components/HeroShowcase'
 import { AboutSection } from '../components/AboutSection'
 import { Heading } from '../components/Heading'
@@ -16,55 +15,15 @@ import { ContactSection } from '../components/sections/Contact'
 import { DirectionSection } from '../components/sections/Direction'
 import { DoorsSection } from '../components/sections/Doors'
 import { EducationSection, ExperienceSection, AchievementsSection, BlogSection } from '../components/sections/Records'
-import { ButtonLink, IconLink, GitHubIcon, LinkedInIcon, ArrowIcon } from '../components/ui'
+import { ButtonLink, IconLink, GitHubIcon, LinkedInIcon } from '../components/ui'
 
-const roles = ['machine learning', 'full-stack apps', 'intelligent systems']
-
-/** Cycles through focus areas (click to skip ahead); holds on the first one when motion is reduced. */
-function RoleRotator() {
-  const { reduced } = useMotionPref()
-  const [i, setI] = useState(0)
-  useEffect(() => {
-    if (reduced) return
-    const t = window.setTimeout(() => setI((n) => (n + 1) % roles.length), 2600)
-    return () => window.clearTimeout(t)
-  }, [reduced, i])
-  return (
-    <button
-      type="button"
-      onClick={() => setI((n) => (n + 1) % roles.length)}
-      className="relative inline-grid cursor-pointer overflow-hidden justify-items-start shadow-none hover:shadow-none"
-      aria-label={`Building ${roles[i]} — show next`}
-      title="Click for the next one"
-    >
-      <span className="invisible col-start-1 row-start-1" aria-hidden="true">intelligent systems</span>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={roles[i]}
-          className="col-start-1 row-start-1 bg-gradient-to-r from-accent to-leaf bg-clip-text text-transparent"
-          initial={{ y: '100%', opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: '-100%', opacity: 0 }}
-          transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
-        >
-          {roles[i]}
-        </motion.span>
-      </AnimatePresence>
-      {/* timer underline */}
-      {!reduced && (
-        <motion.span key={i} className="col-start-1 row-start-1 h-px w-24 self-end origin-left bg-cream/40" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 2.6, ease: 'linear' }} aria-hidden="true" />
-      )}
-    </button>
-  )
-}
-
-/** One letter of the name: hop and flip on hover, and can be dragged and flung — it springs home. */
-function NameLetter({ ch, muted }: { ch: string; muted: boolean }) {
+/** One letter of the name: hops on hover, and can be dragged and flung — it springs home. */
+function NameLetter({ ch }: { ch: string }) {
   const { reduced } = useMotionPref()
   const [hops, setHops] = useState(0)
   return (
     <motion.span
-      className={`inline-block cursor-grab active:cursor-grabbing ${muted ? 'text-muted' : 'text-cream'}`}
+      className="inline-block cursor-grab active:cursor-grabbing"
       variants={{
         hidden: { y: '105%', opacity: 0 },
         show: { y: '0%', opacity: 1, transition: { duration: 1.1, ease: SMOOTH } },
@@ -73,190 +32,143 @@ function NameLetter({ ch, muted }: { ch: string; muted: boolean }) {
       dragSnapToOrigin
       dragElastic={0.6}
       dragTransition={{ bounceStiffness: 300, bounceDamping: 14 }}
-      whileDrag={{ scale: 1.15, rotate: -8 }}
+      whileDrag={{ scale: 1.12, rotate: -6 }}
       onHoverStart={() => !reduced && setHops((h) => h + 1)}
     >
-      <motion.span key={hops} className="inline-block" initial={false} animate={hops ? { y: [0, '-18%', 0], rotateX: [0, 360] } : undefined} transition={{ duration: 0.6, ease: SMOOTH }}>
+      <motion.span key={hops} className="inline-block" initial={false} animate={hops ? { y: [0, '-14%', 0] } : undefined} transition={{ duration: 0.5, ease: SMOOTH }}>
         {ch === ' ' ? ' ' : ch}
       </motion.span>
     </motion.span>
   )
 }
 
-/**
- * Dot grid that brightens in a soft circle around the cursor. The cursor position goes
- * straight into CSS variables (once per frame), so moving the mouse never re-renders React.
+/*
+ * The hero's one big image: crop rows at night, running from the viewer to a horizon where a
+ * single lamp glows. The rows draw themselves outward from the horizon once, on load.
  */
-function CursorGrid() {
+const ROWS = 30
+const HORIZON_X = 820
+function FieldRows() {
   const { reduced } = useMotionPref()
-  const el = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (reduced) return
-    let raf = 0
-    let x = -999
-    let y = -999
-    const paint = () => {
-      raf = 0
-      const d = el.current
-      if (!d) return
-      d.style.setProperty('--gx', `${x}px`)
-      d.style.setProperty('--gy', `${y}px`)
-      d.style.opacity = y < 0 ? '0' : '1'
-    }
-    const on = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return
-      const r = el.current?.getBoundingClientRect()
-      if (!r) return
-      x = e.clientX - r.left
-      y = e.clientY - r.top > r.height ? -999 : e.clientY - r.top
-      if (!raf) raf = requestAnimationFrame(paint)
-    }
-    window.addEventListener('pointermove', on, { passive: true })
-    return () => {
-      window.removeEventListener('pointermove', on)
-      cancelAnimationFrame(raf)
-    }
-  }, [reduced])
-  if (reduced) return null
-  const mask = 'radial-gradient(240px circle at var(--gx, -999px) var(--gy, -999px), black 0%, transparent 100%)'
+  const rows = Array.from({ length: ROWS + 1 }, (_, i) => -900 + (i * 3000) / ROWS)
   return (
-    <div
-      ref={el}
-      className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500"
-      style={{
-        backgroundImage: 'radial-gradient(color-mix(in srgb, var(--color-cream) 35%, transparent) 1px, transparent 1.3px)',
-        backgroundSize: '18px 18px',
-        maskImage: mask,
-        WebkitMaskImage: mask,
-      }}
+    <svg
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-[26vh] min-h-48 w-full overflow-visible"
+      viewBox="0 0 1200 320"
+      preserveAspectRatio="xMidYMin slice"
       aria-hidden="true"
-    />
+    >
+      <defs>
+        <linearGradient id="field-fade" x1="0" y1="0" x2="0" y2="320" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="var(--color-field)" stopOpacity="0" />
+          <stop offset="0.35" stopColor="var(--color-field)" stopOpacity="0.35" />
+          <stop offset="1" stopColor="var(--color-field)" stopOpacity="0.9" />
+        </linearGradient>
+        <radialGradient id="field-lamp" cx={HORIZON_X} cy="0" r="340" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="var(--color-lamp)" stopOpacity="0.7" />
+          <stop offset="0.3" stopColor="var(--color-lamp)" stopOpacity="0.18" />
+          <stop offset="1" stopColor="var(--color-lamp)" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect x="0" y="-420" width="1200" height="840" fill="url(#field-lamp)" />
+      <line x1="0" y1="0.5" x2="1200" y2="0.5" stroke="var(--color-field)" strokeOpacity="0.35" />
+      <g stroke="url(#field-fade)" strokeWidth="2.5" strokeLinecap="round" fill="none">
+        {rows.map((x, i) => (
+          <motion.line
+            key={i}
+            x1={HORIZON_X}
+            y1="0"
+            x2={x}
+            y2="320"
+            initial={reduced ? false : { pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: 1.6, delay: 0.6 + Math.abs(i - ROWS / 2) * 0.03, ease: SMOOTH }}
+          />
+        ))}
+      </g>
+      <circle cx={HORIZON_X} cy="0" r="3.5" fill="var(--color-lamp)" />
+    </svg>
   )
 }
 
 const ease = SMOOTH
-const rise = (delay: number) => ({ initial: { opacity: 0, y: 24 }, animate: { opacity: 1, y: 0 }, transition: { duration: 1, delay, ease } })
+const rise = (delay: number) => ({ initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay, ease } })
 
 function Hero() {
   return (
-    <section id="home" aria-labelledby="hero-title" className="relative flex min-h-[100svh] flex-col justify-center overflow-hidden pb-16 pt-28 md:pt-32">
-      <div className="glow-accent pointer-events-none absolute -left-40 top-1/4 size-[32rem] rounded-full opacity-60 blur-3xl" aria-hidden="true" />
-      <CursorGrid />
+    <section id="home" aria-labelledby="hero-title" className="relative flex min-h-[100svh] flex-col overflow-hidden pt-28 md:pt-32">
+      <div className="container-x relative z-[1] grid flex-1 items-start gap-14 pb-[30vh] lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+        {/* Left: who, what, and how to get in touch */}
+        <div className="min-w-0">
+          <motion.h1
+            id="hero-title"
+            className="font-display text-[clamp(3.25rem,9vw,6.75rem)] font-normal leading-[0.92] tracking-[-0.035em] text-cream"
+            aria-label={profile.name}
+            initial="hidden"
+            animate="show"
+            transition={{ staggerChildren: 0.04, delayChildren: 0.2 }}
+          >
+            {profile.name.split('').map((ch, i) => (
+              <span key={i} className="inline-block overflow-hidden pb-[0.06em] align-bottom" aria-hidden="true">
+                <NameLetter ch={ch} />
+              </span>
+            ))}
+          </motion.h1>
 
-      <div className="container-x relative grid items-center gap-16 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
-        {/* Left: identity and calls to action */}
-        <div className="min-w-0 text-center lg:text-left">
-          <motion.p {...rise(0)} className="inline-flex items-center gap-2 rounded-full border border-line bg-ink-2/70 px-3 py-1.5 font-mono text-[11px] text-cream-2 backdrop-blur">
-            <span className="size-1.5 rounded-full bg-leaf shadow-[0_0_8px_rgba(212,212,212,0.9)]" aria-hidden="true" />
-            B.Tech CSE (AI &amp; ML) · SRM IST Ramapuram
+          <motion.p {...rise(0.35)} className="mt-6 max-w-[22ch] font-display text-[clamp(1.6rem,3.4vw,2.5rem)] font-normal leading-[1.15] text-cream-2">
+            builds models that help farmers and students make better decisions.
           </motion.p>
 
-          <motion.p {...rise(0.1)} className="mt-8 font-mono text-xs uppercase tracking-[0.3em] text-muted">
-            <span className="text-accent">&gt;</span> Hello, I’m
-          </motion.p>
-          <Tilt3D className="mt-3" max={5}>
-            <motion.h1
-              id="hero-title"
-              className="whitespace-nowrap font-display [text-shadow:none] text-[clamp(2.6rem,8vw,5.25rem)] font-bold leading-[0.95] tracking-tight"
-              aria-label={profile.name}
-              initial="hidden"
-              animate="show"
-              transition={{ staggerChildren: 0.045, delayChildren: 0.25 }}
-            >
-              {/* Each letter glides up from behind a mask and comes into focus. */}
-              {`${profile.shortName} M`.split('').map((ch, i) => (
-                <span key={i} className="inline-block pb-[0.08em] align-bottom [perspective:600px]" aria-hidden="true">
-                  <NameLetter ch={ch} muted={ch === 'M' && i > 0} />
-                </span>
-              ))}
-            </motion.h1>
-            <motion.span
-              className="mx-auto mt-3 block h-px w-full max-w-md origin-left bg-cream/60 lg:mx-0"
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ duration: 1.4, delay: 0.9, ease: SMOOTH }}
-              aria-hidden="true"
-            />
-          </Tilt3D>
-
-          <motion.p {...rise(0.3)} className="mt-6 font-display text-xl font-medium text-cream sm:text-2xl">
-            AI/ML engineering student{' '}
-            <span className="mt-1 flex flex-wrap items-baseline justify-center gap-x-2 lg:justify-start">
-              building <RoleRotator />
-            </span>
-          </motion.p>
-          <motion.p {...rise(0.45)} className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-cream-2 sm:text-lg lg:mx-0">
+          <motion.p {...rise(0.5)} className="mt-6 max-w-[58ch] text-base leading-relaxed text-cream-2 sm:text-lg">
             {profile.intro}
           </motion.p>
 
-          {/* action tray: one glass surface holding the primary, secondary and social actions */}
-          <motion.div {...rise(0.6)} className="glass mx-auto mt-9 flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-[var(--radius-xl)] p-2 sm:gap-3 lg:mx-0 lg:justify-start">
+          <motion.div {...rise(0.65)} className="mt-9 flex flex-wrap items-center gap-3">
             <ButtonLink to="#projects" variant="accent">
-              View Projects <ArrowIcon />
+              See my projects
             </ButtonLink>
             <ButtonLink to="#contact" variant="ghost">
-              Contact Me
+              Get in touch
             </ButtonLink>
             {profile.resumeUrl && (
               <ButtonLink to={profile.resumeUrl} variant="ghost">
-                Download Resume
+                Download resume
               </ButtonLink>
             )}
-            <span className="mx-1 hidden h-6 w-px bg-line sm:block" aria-hidden="true" />
-            <IconLink href={profile.links.github} label="GitHub profile (opens in new tab)">
-              <GitHubIcon />
-            </IconLink>
-            <IconLink href={profile.links.linkedin} label="LinkedIn profile (opens in new tab)">
-              <LinkedInIcon />
-            </IconLink>
+            <span className="flex items-center gap-1 pl-1">
+              <IconLink href={profile.links.github} label="GitHub profile (opens in new tab)">
+                <GitHubIcon />
+              </IconLink>
+              <IconLink href={profile.links.linkedin} label="LinkedIn profile (opens in new tab)">
+                <LinkedInIcon />
+              </IconLink>
+            </span>
           </motion.div>
 
           <motion.dl
-            className="mt-14 grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-4 lg:mt-12 lg:grid-cols-2"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.8, duration: 0.6 }}
+            className="mt-12 grid max-w-xl grid-cols-2 gap-x-8 gap-y-5 border-t border-line pt-6"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.85, duration: 0.6 }}
           >
             {facts.map((f) => (
-              <motion.div
-                key={f.label}
-                className="group relative overflow-hidden rounded-r-xl border-l-2 border-accent/40 py-1 pl-4 text-left transition-colors hover:border-cream"
-                whileHover={{ x: 6 }}
-                transition={spring}
-              >
-                <span className="pointer-events-none absolute inset-0 origin-left scale-x-0 bg-ink-3/70 transition-transform duration-500 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100" aria-hidden="true" />
-                <dt className="relative font-mono text-[10px] uppercase tracking-[0.18em] text-muted">{f.label}</dt>
-                <dd className="relative mt-1 font-display text-sm font-semibold text-cream sm:text-base">{f.value}</dd>
-              </motion.div>
+              <div key={f.label}>
+                <dt className="text-sm text-muted">{f.label}</dt>
+                <dd className="mt-0.5 text-base font-medium text-cream">{f.value}</dd>
+              </div>
             ))}
           </motion.dl>
         </div>
 
         {/* Right: real project screens */}
-        <motion.div
-          className="min-w-0 pb-12"
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 0.25, ease }}
-        >
+        <motion.div className="min-w-0 lg:pt-4" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.3, ease }}>
           <HeroShowcase />
         </motion.div>
       </div>
 
-      {/* scroll cue */}
-      <motion.a
-        href="#about"
-        className="group absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 bg-none font-mono text-[10px] uppercase tracking-[0.2em] text-muted hover:text-cream md:flex"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 1.6 }}
-        aria-label="Scroll to About"
-      >
-        <span className="relative flex h-9 w-5 justify-center rounded-full border border-current pt-1.5">
-          <motion.span className="size-1 rounded-full bg-current" animate={{ y: [0, 12, 0], opacity: [1, 0.2, 1] }} transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }} />
-        </span>
-        Scroll
-      </motion.a>
+      <FieldRows />
+      {/* the field fades into the night before the next section */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-ink" aria-hidden="true" />
     </section>
   )
 }

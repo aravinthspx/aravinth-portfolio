@@ -4,7 +4,7 @@ export type Theme = 'light' | 'dark'
 const KEY = 'aravinth-theme'
 const mq = () => window.matchMedia('(prefers-color-scheme: dark)')
 
-/** The saved choice, or null when the visitor hasn't chosen (then the device setting wins). */
+/** The saved choice, or null when the visitor hasn't chosen (then the night theme is used). */
 function saved(): Theme | null {
   try {
     const v = localStorage.getItem(KEY)
@@ -14,7 +14,8 @@ function saved(): Theme | null {
   }
 }
 
-const effective = (): Theme => saved() ?? (mq().matches ? 'dark' : 'light')
+// Night is the site's default look; only an explicit choice from the rope switch changes it.
+const effective = (): Theme => saved() ?? 'dark'
 
 /** Applies a theme to <html> and the browser chrome colour. */
 export function applyTheme(t: Theme) {

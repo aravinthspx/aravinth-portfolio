@@ -1,19 +1,27 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Black and white: white surfaces (the "ink-*" names are historical: they are the page colours) */
+  /*
+   * Black-and-white palette. Dark is the default theme; this @theme block is the light variant. The ink-* names are the page surfaces, cream-* are the text colours.
+   * Fixed colours (same in both themes): night (near-black), lamp (near-white), field (grey).
+   */
+  --color-night: #0b0b0b;
+  --color-lamp: #f4f4f3;
+  --color-field: #8e8e8d;
+
+  /* Light: off-white paper surfaces */
   --color-ink: #fbfbfa;
   --color-ink-2: #f4f4f3;
   --color-ink-3: #ebebea;
   --color-line: #e0e0de;
-  /* Focus ring: plain black, still clear against white and (via its offset) around black buttons */
+  /* Focus ring */
   --color-indigo: #0a0a0a;
   --color-mist: #efefee;
-  /* Ink-black text and greys */
+  /* Near-black text */
   --color-cream: #0a0a0a;
   --color-cream-2: #474747;
   --color-muted: #6e6e6e;
-  /* Monochrome accents: black (primary), dark grey (secondary), mid greys for status */
+  /* Accents: pure black with grey steps */
   --color-accent: #0a0a0a;
   --color-accent-2: #2e2e2e;
   --color-leaf: #3d3d3d;
@@ -23,9 +31,10 @@
   --color-warn: #4d4d4d;
   --color-bad: #000000;
 
-  --font-display: 'Fraunces', ui-serif, Georgia, serif;
-  --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  /* No monospace in this design: small labels use the body face with tabular figures. */
+  --font-mono: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
 
   /* Shape scale */
   --radius-sm: 0.625rem;
@@ -143,10 +152,9 @@
     }
   }
   .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 500;
     color: var(--color-accent-2);
   }
   .grain {
@@ -154,7 +162,7 @@
     inset: 0;
     pointer-events: none;
     z-index: 60;
-    opacity: 0.085;
+    opacity: 0.05;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
   .outline-text {
@@ -199,7 +207,7 @@
     --glass-fill: color-mix(in srgb, var(--color-ink) 97%, transparent);
   }
   .glass-dialog::backdrop {
-    background: rgb(20 18 40 / 0.45);
+    background: rgb(10 10 10 / 0.55);
     -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
   }
@@ -265,11 +273,10 @@
   animation: orbit 120s linear infinite;
 }
 
-/* Black-and-white theme: screenshots and thumbnails show in greyscale and reveal
-   their real colours on hover (or keyboard focus) of the image or its card. */
+/* Screenshots stay black and white until hovered or focused, then reveal their colour. */
 .mono-media {
   filter: grayscale(1) contrast(1.05);
-  transition: filter 0.5s ease;
+  transition: filter 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .mono-media:hover,
 .group:hover .mono-media,
@@ -402,4 +409,43 @@ html.lenis body {
   :where(a, button):is(:hover, :focus-visible) > svg:last-child:not(:first-child) {
     translate: 3px 0;
   }
+}
+
+/*
+ * Editorial typography. These rules are deliberately unlayered so they win over Tailwind
+ * utilities everywhere at once:
+ * - small labels written as `font-mono uppercase tracking-[...]` become sentence-case body text
+ *   with tabular figures (no all-caps, no tracked-out eyebrows);
+ * - display headings settle at a calm editorial weight (Bricolage Grotesque 500/600).
+ */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+.uppercase {
+  text-transform: none;
+}
+.font-mono[class*='tracking-'] {
+  letter-spacing: 0.005em;
+}
+.font-display {
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+}
+.font-display.font-bold,
+.font-display .font-bold {
+  font-weight: 600;
+}
+h1.font-display,
+h2.font-display {
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+::selection {
+  background: var(--color-cream);
+  color: var(--color-ink);
+}
+
+/* Scenery that only belongs to the night theme (stars). */
+:root:not([data-theme='dark']) .night-only {
+  display: none;
 }

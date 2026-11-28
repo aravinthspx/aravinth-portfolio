@@ -1,31 +1,29 @@
-/**
- * Page background, four quiet layers:
- * 0. three soft grey light fields that drift very slowly, for the glass to pick up,
- * 1. a soft glow at the top,
- * 2. a very faint line grid (stronger every 4 cells) that fades out towards the edges,
- * 3. paper-like grain (the `.grain` overlay rendered in App).
- * The drift is a slow CSS transform loop (cheap to run) and stops with reduced motion.
+/*
+ * Page background: a night sky over the whole site.
+ * 0. a deep wash that is darkest at the top and lifts slightly towards the bottom of the screen,
+ * 1. a sparse, still star field (night theme only),
+ * 2. the faint `.grain` overlay rendered in App.
+ * Nothing here moves; the only animated scenery is the field in the hero.
  */
+
+// Deterministic pseudo-random stars, so the sky is the same on every visit and render.
+const STARS = Array.from({ length: 60 }, (_, i) => {
+  const r = (n: number) => {
+    const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453
+    return x - Math.floor(x)
+  }
+  return { x: r(1) * 100, y: r(2) * 70, s: r(3) < 0.12 ? 1.6 : r(3) < 0.5 ? 1.1 : 0.7, o: 0.15 + r(4) * 0.4 }
+})
+
 export function PageBackground() {
-  const grid = [
-    'linear-gradient(to right, color-mix(in srgb, var(--color-cream) 5%, transparent) 1px, transparent 1px)',
-    'linear-gradient(to bottom, color-mix(in srgb, var(--color-cream) 5%, transparent) 1px, transparent 1px)',
-    'linear-gradient(to right, color-mix(in srgb, var(--color-cream) 2.5%, transparent) 1px, transparent 1px)',
-    'linear-gradient(to bottom, color-mix(in srgb, var(--color-cream) 2.5%, transparent) 1px, transparent 1px)',
-  ].join(',')
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
-      {/* low-contrast light fields that give the glass surfaces something to refract */}
-      <div className="absolute -right-[10%] -top-[15%] size-[55vmax] rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--color-cream)_6%,transparent),transparent)] [animation:bg-drift_38s_ease-in-out_infinite]" />
-      <div className="absolute -left-[15%] top-[25%] size-[50vmax] rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--color-cream)_4.5%,transparent),transparent)] [animation:bg-drift_46s_ease-in-out_infinite_reverse]" />
-      <div className="absolute -bottom-[20%] right-[10%] size-[45vmax] rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--color-cream)_4%,transparent),transparent)] [animation:bg-drift_52s_ease-in-out_infinite] [animation-delay:-20s]" />
-      {/* soft glow from the top */}
-      <div className="absolute inset-0 bg-[radial-gradient(80%_55%_at_50%_-5%,color-mix(in_srgb,var(--color-cream)_7.5%,transparent),color-mix(in_srgb,var(--color-cream)_2%,transparent)_45%,transparent_75%)]" />
-      {/* faint grid, fading out from the top centre */}
-      <div
-        className="absolute inset-0 [mask-image:radial-gradient(90%_75%_at_50%_0%,black_25%,transparent_80%)]"
-        style={{ backgroundImage: grid, backgroundSize: '112px 112px, 112px 112px, 28px 28px, 28px 28px', backgroundPosition: 'center top' }}
-      />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-ink)_92%,black)_0%,var(--color-ink)_55%,color-mix(in_srgb,var(--color-ink)_90%,var(--color-field))_100%)]" />
+      <svg className="night-only absolute inset-0 size-full" preserveAspectRatio="none">
+        {STARS.map((s, i) => (
+          <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.s} fill="var(--color-cream)" opacity={s.o} />
+        ))}
+      </svg>
     </div>
   )
 }

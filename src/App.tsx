@@ -16,36 +16,11 @@ const BlogPost = lazy(() => import('./pages/BlogPost'))
 
 const EASE = [0.76, 0, 0.24, 1] as const
 
-/**
- * After the intro: the black panel that covered the screen lifts away upward, revealing the
- * site (which has just mounted underneath, so the hero's entrance plays as it uncovers).
- */
-function IntroReveal() {
-  return (
-    <motion.div
-      className="pointer-events-none fixed inset-0 z-[66] grid origin-top place-items-center bg-cream"
-      initial={{ scaleY: 1 }}
-      animate={{ scaleY: 0 }}
-      transition={{ duration: 0.9, delay: 0.15, ease: EASE }}
-      aria-hidden="true"
-    >
-      <motion.span
-        className="font-display text-3xl font-bold tracking-tight text-ink sm:text-5xl"
-        initial={{ opacity: 1, y: 0 }}
-        animate={{ opacity: 0, y: -30 }}
-        transition={{ duration: 0.45, ease: EASE }}
-      >
-        Aravinth M
-      </motion.span>
-    </motion.div>
-  )
-}
-
 /** Thin bar across the top that fills smoothly as you scroll. */
 function ScrollProgress() {
   const { scrollYProgress } = useScroll()
   const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 30, mass: 0.5 })
-  return <motion.div className="fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-accent" style={{ scaleX }} aria-hidden="true" />
+  return <motion.div className="fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-lamp" style={{ scaleX }} aria-hidden="true" />
 }
 
 /** Scrolls to the #section when a hash is present (waits for the new page to mount). */
@@ -79,7 +54,7 @@ function Curtain() {
   return (
     <>
       <motion.div
-        className="pointer-events-none fixed inset-0 z-[65] origin-bottom bg-cream"
+        className="pointer-events-none fixed inset-0 z-[65] origin-bottom bg-night"
         initial={{ scaleY: 0 }}
         animate={{ scaleY: 0 }}
         exit={{ scaleY: 1 }}
@@ -87,14 +62,14 @@ function Curtain() {
         aria-hidden="true"
       />
       <motion.div
-        className="pointer-events-none fixed inset-0 z-[65] grid origin-top place-items-center bg-cream"
+        className="pointer-events-none fixed inset-0 z-[65] grid origin-top place-items-center bg-night"
         initial={{ scaleY: 1 }}
         animate={{ scaleY: 0 }}
         exit={{ scaleY: 0 }}
         transition={{ duration: 0.55, ease: EASE, delay: 0.05 }}
         aria-hidden="true"
       >
-        <span className="font-display text-2xl font-bold tracking-tight text-ink">AM</span>
+        <span className="font-display text-2xl font-medium tracking-tight text-lamp">AM</span>
       </motion.div>
     </>
   )
@@ -106,8 +81,6 @@ export default function App() {
   const { reduced } = useMotionPref()
   // Deep links (case studies, #sections) and reduced-motion visitors skip the intro.
   const [gate, setGate] = useState(() => !hash && !reduced && shouldShowIntro(pathname))
-  // true once the intro has played this visit, so the reveal curtain runs exactly once
-  const [revealing, setRevealing] = useState(false)
   // No curtain until the first real page change (hash links within a page never trigger it).
   const [first, setFirst] = useState(true)
   // Without the curtain, jump to the top as soon as the page changes.
@@ -143,7 +116,6 @@ export default function App() {
         open={gate}
         onEnter={() => {
           setGate(false)
-          if (!reduced) setRevealing(true)
           // Hand keyboard focus to the page once it mounts.
           requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }))
         }}
@@ -151,7 +123,6 @@ export default function App() {
       {/* The site mounts when the intro closes, so the hero's entrance plays on entry. */}
       {!gate && (
         <>
-          {revealing && <IntroReveal />}
           <ScrollProgress />
           <Nav />
           <main id="main" tabIndex={-1} className="relative z-10 outline-none">
