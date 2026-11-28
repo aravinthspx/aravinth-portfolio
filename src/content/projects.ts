@@ -226,7 +226,7 @@ export const projects: Project[] = [
     name: 'SITTO',
     filters: ['Full Stack', 'Web Development'],
     // ▼ Paste your real URLs here (keep null to show "Coming soon")
-    links: { liveDemo: 'https://sitto-self.vercel.app', liveDemoLabel: 'View site', github: null, video: null },
+    links: { liveDemo: 'https://sitto-self.vercel.app', liveDemoLabel: 'View site', github: null, video: '/videos/sitto-demo.mp4', videoPoster: '/images/sitto/home-800.webp' },
     caseTitle: 'Helping students find campus spaces through interactive navigation',
     type: 'Campus-space discovery prototype',
     summary:
