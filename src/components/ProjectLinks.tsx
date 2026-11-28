@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type { ProjectLinks as Links } from '../content/projects'
+import { Dialog } from './Dialog'
 import { ExternalIcon, GitHubIcon } from './ui'
 
 const PlayIcon = () => (
@@ -25,7 +27,9 @@ export function ProjectLinks({ links, name, compact = false }: { links: Links; n
         const icon = key === 'github' ? <GitHubIcon className="size-4" /> : key === 'video' ? <PlayIcon /> : <ExternalIcon className="size-4" />
         return (
           <li key={key}>
-            {url ? (
+            {url && key === 'video' && url.startsWith('/') ? (
+              <VideoButton src={url} poster={links.videoPoster} name={name} label={label} icon={icon} compact={compact} />
+            ) : url ? (
               <a
                 href={url}
                 target="_blank"
@@ -50,5 +54,37 @@ export function ProjectLinks({ links, name, compact = false }: { links: Links; n
         )
       })}
     </ul>
+  )
+}
+
+const pill = (compact: boolean) =>
+  `inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 font-semibold text-accent transition-colors hover:border-accent hover:bg-accent/20 cursor-pointer ${compact ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'}`
+
+/** A demo video hosted with the site: plays in a dialog, and the player only exists while it is open. */
+function VideoButton({ src, poster, name, label, icon, compact }: { src: string; poster?: string; name: string; label: string; icon: React.ReactNode; compact: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={pill(compact)}>
+        {icon}
+        {label}
+        <span className="sr-only"> for {name}</span>
+      </button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={`${name} demo video`}>
+        {open && (
+          <video
+            src={src}
+            poster={poster}
+            controls
+            autoPlay
+            playsInline
+            preload="metadata"
+            className="aspect-video w-full rounded-[var(--radius-lg)] bg-black"
+          >
+            Your browser can't play this video. <a href={src}>Download the {name} demo</a>.
+          </video>
+        )}
+      </Dialog>
+    </>
   )
 }

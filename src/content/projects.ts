@@ -29,7 +29,7 @@ export type Screen = {
 }
 
 // Leave a link as null to show "Coming soon" instead of a button. Paste the real URL to enable it.
-export type ProjectLinks = { liveDemo: string | null; liveDemoLabel?: string; github: string | null; video: string | null }
+export type ProjectLinks = { liveDemo: string | null; liveDemoLabel?: string; github: string | null; video: string | null; videoPoster?: string }
 
 export type ArchitectureLayer = { layer: string; detail: string; items: string[] }
 
@@ -78,7 +78,7 @@ export const projects: Project[] = [
     filters: ['AI/ML', 'Full Stack', 'Web Development'],
     categories: ['Artificial Intelligence', 'Machine Learning', 'Full-Stack Development', 'Smart Agriculture'],
     // ▼ Paste your real URLs here (keep null to show "Coming soon")
-    links: { liveDemo: 'https://agri-yield-pro-india.vercel.app', liveDemoLabel: 'View site', github: 'https://github.com/aravinthspx/Agri-Yield-Pro', video: null },
+    links: { liveDemo: 'https://agri-yield-pro-india.vercel.app', liveDemoLabel: 'View site', github: 'https://github.com/aravinthspx/Agri-Yield-Pro', video: '/videos/agri-yield-pro-demo.mp4', videoPoster: '/images/agri/v2-dashboard-800.webp' },
     caseTitle: 'Live farm data, crop plans and advice in a farmer’s own language',
     type: 'Agricultural decision-support web app',
     summary:
