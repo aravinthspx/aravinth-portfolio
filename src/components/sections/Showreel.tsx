@@ -41,12 +41,14 @@ export function ShowreelSection() {
             src={`${SRC}#t=0.5`}
             controls={started}
             playsInline
+            controlsList="nodownload"
+            onContextMenu={(e) => e.preventDefault()}
             preload="metadata"
             onPause={() => video.current?.ended && setStarted(false)}
             className="block aspect-video w-full bg-black"
             aria-label="Video walk-through of this portfolio"
           >
-            Your browser can't play this video. <a href={SRC}>Download the portfolio walk-through</a>.
+            Your browser can't play this video.
           </video>
 
           {!started && (

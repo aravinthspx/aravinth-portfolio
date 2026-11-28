@@ -78,10 +78,12 @@ function VideoButton({ src, poster, name, label, icon, compact }: { src: string;
             controls
             autoPlay
             playsInline
+            controlsList="nodownload"
+            onContextMenu={(e) => e.preventDefault()}
             preload="metadata"
             className="aspect-video w-full rounded-[var(--radius-lg)] bg-black"
           >
-            Your browser can't play this video. <a href={src}>Download the {name} demo</a>.
+            Your browser can't play this video.
           </video>
         )}
       </Dialog>
