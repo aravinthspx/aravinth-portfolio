@@ -9,7 +9,6 @@ export type SectionId =
   | 'about'
   | 'skills'
   | 'projects'
-  | 'showreel'
   | 'hackathons'
   | 'certificates'
   | 'experience'
@@ -23,7 +22,6 @@ const all: { id: SectionId; label: string; visible: boolean }[] = [
   { id: 'about', label: 'About', visible: true },
   { id: 'skills', label: 'Skills', visible: true },
   { id: 'projects', label: 'Projects', visible: projects.length > 0 },
-  { id: 'showreel', label: 'Showreel', visible: true },
   { id: 'hackathons', label: 'Hackathons', visible: true },
   { id: 'certificates', label: 'Certificates', visible: certificates.length > 0 },
   { id: 'experience', label: 'Experience', visible: experience.length > 0 },

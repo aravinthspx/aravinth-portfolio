@@ -14,7 +14,6 @@ import { CertificatesSection } from '../components/sections/Certificates'
 import { ContactSection } from '../components/sections/Contact'
 import { DirectionSection } from '../components/sections/Direction'
 import { DoorsSection } from '../components/sections/Doors'
-import { ShowreelSection } from '../components/sections/Showreel'
 import { EducationSection, ExperienceSection, AchievementsSection, BlogSection } from '../components/sections/Records'
 import { ButtonLink, IconLink, GitHubIcon, LinkedInIcon } from '../components/ui'
 
@@ -209,7 +208,6 @@ export default function Home() {
       <Focus />
       <SkillsSection />
       <ProjectsSection />
-      <ShowreelSection />
       <HackathonsSection />
       <CertificatesSection />
       <JourneySection />
