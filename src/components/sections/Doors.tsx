@@ -54,6 +54,7 @@ function certItem(id: string): Item {
 
 const agri = project('agri-yield-pro')
 const sitto = project('sitto')
+const os = project('aravinth-os')
 const hack = hackathons[0]
 
 const DOORS: Door[] = [
@@ -63,7 +64,7 @@ const DOORS: Door[] = [
     line: 'Models, data and honest evaluation',
     color: '#2f5aa8',
     glow: 'rgba(120,170,255,0.55)',
-    items: [projectItem(agri, 'AI Yield Optimizer', 'Yield estimates · live mandi prices'), certItem('ai-prompting'), certItem('genai')],
+    items: [projectItem(agri, 'AI Yield Optimizer', 'Yield estimates · live mandi prices'), projectItem(os, 'AI Secretary', 'AI that suggests, you approve'), certItem('ai-prompting'), certItem('genai')],
   },
   {
     id: 'full-stack',
@@ -71,7 +72,7 @@ const DOORS: Door[] = [
     line: 'Interfaces wired to real APIs',
     color: '#6a44b8',
     glow: 'rgba(190,150,255,0.55)',
-    items: [projectItem(agri, 'Dashboard and daily tasks'), projectItem(sitto, 'Student home')],
+    items: [projectItem(agri, 'Dashboard and daily tasks'), projectItem(sitto, 'Student home'), projectItem(os, 'Dashboard')],
   },
   {
     id: 'hackathons',

@@ -443,6 +443,74 @@ function SittoScene({ animate, hovered }: SceneProps) {
   )
 }
 
+/* ---------------- Aravinth OS: a grid of module tiles around an AI orb ---------------- */
+
+const TILES = (() => {
+  const out: { x: number; z: number; tone: string; i: number }[] = []
+  let i = 0
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 4; c++) {
+      if ((r === 1 || r === 2) && (c === 1 || c === 2)) continue // leave the centre for the orb
+      out.push({ x: -1.65 + c * 1.1, z: -1.65 + r * 1.1, tone: i % 5 === 2 ? palette.amber : i % 3 === 0 ? palette.ivory : '#2c2c29', i: i++ })
+    }
+  return out
+})()
+
+function Tile({ t, animate }: { t: (typeof TILES)[number]; animate: boolean }) {
+  const m = useRef<THREE.Mesh>(null)
+  useFrame((state) => {
+    if (!m.current || !animate) return
+    const wave = Math.sin(state.clock.elapsedTime * 1.4 - Math.hypot(t.x, t.z) * 1.2)
+    m.current.position.y = 0.16 + Math.max(0, wave) * 0.28
+  })
+  return (
+    <mesh ref={m} position={[t.x, 0.16, t.z]}>
+      <boxGeometry args={[0.86, 0.18, 0.86]} />
+      <meshStandardMaterial color={t.tone} roughness={0.7} />
+    </mesh>
+  )
+}
+
+function Orb({ animate }: { animate: boolean }) {
+  const g = useRef<THREE.Group>(null)
+  const ring = useRef<THREE.Mesh>(null)
+  useFrame((state, dt) => {
+    if (!animate) return
+    if (g.current) g.current.position.y = 1.05 + Math.sin(state.clock.elapsedTime * 1.2) * 0.12
+    if (ring.current) ring.current.rotation.z += dt * 0.6
+  })
+  return (
+    <group ref={g} position={[0, 1.05, 0]}>
+      <mesh>
+        <icosahedronGeometry args={[0.48, 1]} />
+        <meshStandardMaterial color={palette.chrome} roughness={0.25} metalness={0.6} flatShading />
+      </mesh>
+      <mesh ref={ring} rotation={[Math.PI / 2.4, 0, 0]}>
+        <torusGeometry args={[0.8, 0.02, 8, 64]} />
+        <meshBasicMaterial color={palette.amber} transparent opacity={0.7} />
+      </mesh>
+    </group>
+  )
+}
+
+function OsScene({ animate, hovered }: SceneProps) {
+  return (
+    <TiltRig animate={animate} hovered={hovered} base={[0, 0.6, 0]}>
+      <RoundedBox args={[5, 0.12, 5]} radius={0.05} smoothness={3}>
+        <meshStandardMaterial color="#1b1b19" roughness={0.9} />
+      </RoundedBox>
+      {TILES.map((t) => (
+        <Tile key={t.i} t={t} animate={animate} />
+      ))}
+      <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.9, 48]} />
+        <meshBasicMaterial color={palette.stone} transparent opacity={0.18} />
+      </mesh>
+      <Orb animate={animate} />
+    </TiltRig>
+  )
+}
+
 /** Re-render once when the scene pauses or resumes (frameloop "demand"). */
 function Invalidate({ active, reduced }: { active: boolean; reduced: boolean }) {
   const { invalidate } = useThree()
@@ -466,7 +534,7 @@ export default function ProjectScene({ slug, active, reduced, hovered }: { slug:
     >
       <StudioLights intensity={0.9} />
       <Invalidate active={active} reduced={reduced} />
-      {agri ? <AgriScene animate={animate} hovered={hovered} /> : <SittoScene animate={animate} hovered={hovered} />}
+      {agri ? <AgriScene animate={animate} hovered={hovered} /> : slug === 'aravinth-os' ? <OsScene animate={animate} hovered={hovered} /> : <SittoScene animate={animate} hovered={hovered} />}
     </Canvas>
   )
 }

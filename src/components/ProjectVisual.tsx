@@ -21,6 +21,23 @@ function Fallback({ slug }: { slug: string }) {
         ))}
       </svg>
     )
+  if (slug === 'aravinth-os')
+    return (
+      <svg viewBox="0 0 400 300" className="size-full" aria-hidden="true">
+        <path d="M40 180 L200 100 L360 180 L200 260 Z" fill="#1d1d1b" stroke="#3a3934" />
+        {[0, 1, 2, 3].flatMap((r) =>
+          [0, 1, 2, 3]
+            .filter((c) => !((r === 1 || r === 2) && (c === 1 || c === 2)))
+            .map((c) => {
+              const x = 200 + (c - r) * 34
+              const y = 112 + (c + r) * 17
+              return <path key={`${r}-${c}`} d={`M${x} ${y} l26 13 l-26 13 l-26 -13 z`} fill={(r + c) % 3 === 0 ? '#ece6d8' : '#2c2c29'} opacity="0.9" />
+            }),
+        )}
+        <circle cx="200" cy="150" r="22" fill="#d6d5d0" />
+        <ellipse cx="200" cy="150" rx="40" ry="12" fill="none" stroke="#d9a95b" strokeOpacity="0.7" />
+      </svg>
+    )
   return (
     <svg viewBox="0 0 400 300" className="size-full" aria-hidden="true">
       <path d="M40 180 L200 100 L360 180 L200 260 Z" fill="#1d1d1b" stroke="#3a3934" />
@@ -48,6 +65,7 @@ function Fallback({ slug }: { slug: string }) {
 const STEPS: Record<string, string[]> = {
   'agri-yield-pro': ['Live weather for the farm', 'Crop plan → daily tasks', 'Harvest → live mandi price'],
   sitto: ['Find a free study seat', 'Reserve it in a tap', 'Check in with a QR pass'],
+  'aravinth-os': ['Classes, tasks and exams in one place', 'The AI plans — you approve', 'Private by default'],
 }
 
 function SceneCaption({ slug, run }: { slug: string; run: boolean }) {

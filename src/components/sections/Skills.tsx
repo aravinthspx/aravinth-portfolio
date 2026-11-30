@@ -24,6 +24,7 @@ function GroupIcon({ name }: { name: SkillGroup['icon'] }) {
 const CASE_LINKS: [string, string][] = [
   ['Agri-Yield Pro', '/work/agri-yield-pro'],
   ['SITTO', '/work/sitto'],
+  ['Aravinth OS', '/work/aravinth-os'],
 ]
 
 /** Evidence text that types itself out whenever the selected skill changes. */

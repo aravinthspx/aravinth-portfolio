@@ -27,7 +27,7 @@ export function ProjectReveal({ project }: { project: Project }) {
   const screen = screens[i]
   const proven = project.features.filter((f) => f.status === 'implemented' || f.status === 'documented')
   const upcoming = project.features.filter((f) => f.status === 'planned' || f.status === 'development')
-  const code = project.slug === 'agri-yield-pro' ? 'AGRI_YIELD // PROTOTYPE' : 'SITTO // CAMPUS'
+  const code = project.slug === 'agri-yield-pro' ? 'AGRI_YIELD // PROTOTYPE' : project.slug === 'aravinth-os' ? 'ARAVINTH_OS // WORKSPACE' : 'SITTO // CAMPUS'
 
   const openIt = () => {
     // grow out of the card the button sits in

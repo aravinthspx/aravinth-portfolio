@@ -37,7 +37,8 @@ export function ProjectCard({ project, index }: { project: Project; index: numbe
   }
 
   const green = project.accent === 'green'
-  const code = project.slug === 'agri-yield-pro' ? 'AGRI_YIELD // PROTOTYPE' : 'SITTO // CAMPUS'
+  const os = project.slug === 'aravinth-os'
+  const code = project.slug === 'agri-yield-pro' ? 'AGRI_YIELD // PROTOTYPE' : os ? 'ARAVINTH_OS // WORKSPACE' : 'SITTO // CAMPUS'
   const implemented = project.features.some((f) => f.status === 'implemented')
   // Prefer features proven by screenshots, then those documented in the report.
   const keyFeatures = [...project.features.filter((f) => f.status === 'implemented'), ...project.features.filter((f) => f.status === 'documented')].slice(0, 3)
@@ -70,8 +71,8 @@ export function ProjectCard({ project, index }: { project: Project; index: numbe
               'System architecture · from the project documentation'
             ) : (
               <>
-                {green ? 'Abstract farmland' : 'Abstract campus'}
-                {webgl && <span className="hidden lg:inline"> — {green ? 'hover, then click a tree' : 'hover or click a building'}</span>}
+                {green ? 'Abstract farmland' : os ? 'Abstract workspace' : 'Abstract campus'}
+                {webgl && <span className="hidden lg:inline"> — {green ? 'hover, then click a tree' : os ? 'hover to tilt' : 'hover or click a building'}</span>}
               </>
             )}
           </p>
