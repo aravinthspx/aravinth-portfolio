@@ -11,7 +11,7 @@ import { SMOOTH, spring, useMotionPref } from '../lib/motion'
  * - The front window carries a glare that follows the pointer and opens its case study on click.
  */
 
-type Key = 'agri' | 'sitto'
+type Key = 'agri' | 'sitto' | 'os'
 
 const WINDOWS: Record<Key, { src: string; w: number; h: number; name: string; url: string; to: string; alt: string; dot: string }> = {
   agri: {
@@ -22,14 +22,24 @@ const WINDOWS: Record<Key, { src: string; w: number; h: number; name: string; ur
     src: '/images/sitto/home-800.webp', w: 800, h: 369, name: 'SITTO', url: 'sitto / home', to: '/work/sitto', dot: 'text-accent',
     alt: 'SITTO campus space-booking home screen screenshot',
   },
+  os: {
+    src: '/images/student-os/dashboard-800.webp', w: 800, h: 450, name: 'Aravinth OS', url: 'aravinth-os / dashboard', to: '/work/aravinth-os', dot: 'text-accent-2',
+    alt: 'Aravinth OS (Student OS) dashboard in demo mode with exam countdown and study progress',
+  },
 }
 
+const ORDER: Key[] = ['agri', 'sitto', 'os']
 const CYCLE = 5 // seconds between swaps
 
-// Back slot: top-left, small and pushed away. Front slot: bottom-right, full size and close.
+// Front: bottom-right, full size and close. "Next" waits top-right, the previous one drifts top-left.
 const SLOT = {
-  back: { left: '0%', top: '3%', scale: 0.94, rotate: -3, z: 0, zIndex: 1 },
   front: { left: '22%', top: '41%', scale: 1, rotate: 1.5, z: 60, zIndex: 3 },
+  next: { left: '24%', top: '-3%', scale: 0.86, rotate: 3.5, z: -50, zIndex: 0 },
+  back: { left: '0%', top: '8%', scale: 0.92, rotate: -3, z: 0, zIndex: 1 },
+}
+const slotFor = (k: Key, front: Key) => {
+  const d = (ORDER.indexOf(k) - ORDER.indexOf(front) + ORDER.length) % ORDER.length
+  return d === 0 ? SLOT.front : d === 1 ? SLOT.next : SLOT.back
 }
 
 function Window({ k, front, onPick }: { k: Key; front: boolean; onPick: (k: Key) => void }) {
@@ -135,7 +145,7 @@ export function HeroShowcase() {
   const paused = hover || reduced
   useEffect(() => {
     if (paused) return
-    const t = window.setTimeout(() => setFront((f) => (f === 'agri' ? 'sitto' : 'agri')), CYCLE * 1000)
+    const t = window.setTimeout(() => setFront((f) => ORDER[(ORDER.indexOf(f) + 1) % ORDER.length]), CYCLE * 1000)
     return () => window.clearTimeout(t)
   }, [front, paused])
 
@@ -153,8 +163,8 @@ export function HeroShowcase() {
       >
         <div className="glow-accent pointer-events-none absolute inset-[12%] rounded-full blur-3xl" style={{ transform: 'translateZ(-80px)' }} aria-hidden="true" />
 
-        {(Object.keys(WINDOWS) as Key[]).map((k, i) => {
-          const s = k === front ? SLOT.front : SLOT.back
+        {ORDER.map((k, i) => {
+          const s = slotFor(k, front)
           return (
             <motion.div
               key={k}
@@ -191,11 +201,14 @@ export function HeroShowcase() {
         <Chip className="bottom-[2%] right-[4%]" z={150} delay={1} reduced={reduced}>
           ▣ QR check-in pass
         </Chip>
+        <Chip className="left-[-2%] top-[2%]" z={130} delay={1.2} reduced={reduced}>
+          ✦ AI suggests · you approve
+        </Chip>
       </motion.div>
 
       {/* Project switcher with a timer bar for the next swap */}
       <div className="relative z-10 mt-6 flex justify-center gap-2" role="group" aria-label="Show project">
-        {(Object.keys(WINDOWS) as Key[]).map((k) => {
+        {ORDER.map((k) => {
           const on = k === front
           return (
             <button

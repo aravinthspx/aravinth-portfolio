@@ -81,7 +81,7 @@ export const contactForm = {
 export const facts = [
   { label: 'Institution', value: 'SRM IST Ramapuram' },
   { label: 'Academic CGPA', value: '8.27 / 10' },
-  { label: 'Recent work', value: 'Agri-Yield Pro · SITTO' },
+  { label: 'Recent work', value: 'Agri-Yield Pro · SITTO · Aravinth OS' },
   { label: 'Home base', value: 'Chennai, India' },
 ]
 

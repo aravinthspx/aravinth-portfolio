@@ -443,70 +443,187 @@ function SittoScene({ animate, hovered }: SceneProps) {
   )
 }
 
-/* ---------------- Aravinth OS: a grid of module tiles around an AI orb ---------------- */
+/* ---------------- Aravinth OS: module tiles feeding an AI orb ---------------- */
+
+const TONES = [
+  { body: palette.ivory, screen: '#cfc8b8', bar: palette.amber },
+  { body: '#2c2c29', screen: '#3d3d38', bar: palette.amber },
+  { body: palette.amber, screen: '#b98b45', bar: palette.ivory },
+]
 
 const TILES = (() => {
-  const out: { x: number; z: number; tone: string; i: number }[] = []
+  const out: { x: number; z: number; tone: (typeof TONES)[number]; i: number }[] = []
   let i = 0
   for (let r = 0; r < 4; r++)
     for (let c = 0; c < 4; c++) {
-      if ((r === 1 || r === 2) && (c === 1 || c === 2)) continue // leave the centre for the orb
-      out.push({ x: -1.65 + c * 1.1, z: -1.65 + r * 1.1, tone: i % 5 === 2 ? palette.amber : i % 3 === 0 ? palette.ivory : '#2c2c29', i: i++ })
+      if ((r === 1 || r === 2) && (c === 1 || c === 2)) continue // the centre belongs to the orb
+      out.push({ x: -1.65 + c * 1.1, z: -1.65 + r * 1.1, tone: TONES[i % 5 === 2 ? 2 : i % 3 === 0 ? 0 : 1], i: i++ })
     }
   return out
 })()
 
+/** A module card: lifts in a wave that rolls out from the orb, its status bar lighting as it rises. */
 function Tile({ t, animate }: { t: (typeof TILES)[number]; animate: boolean }) {
-  const m = useRef<THREE.Mesh>(null)
-  useFrame((state) => {
-    if (!m.current || !animate) return
-    const wave = Math.sin(state.clock.elapsedTime * 1.4 - Math.hypot(t.x, t.z) * 1.2)
-    m.current.position.y = 0.16 + Math.max(0, wave) * 0.28
-  })
-  return (
-    <mesh ref={m} position={[t.x, 0.16, t.z]}>
-      <boxGeometry args={[0.86, 0.18, 0.86]} />
-      <meshStandardMaterial color={t.tone} roughness={0.7} />
-    </mesh>
-  )
-}
-
-function Orb({ animate }: { animate: boolean }) {
   const g = useRef<THREE.Group>(null)
-  const ring = useRef<THREE.Mesh>(null)
-  useFrame((state, dt) => {
-    if (!animate) return
-    if (g.current) g.current.position.y = 1.05 + Math.sin(state.clock.elapsedTime * 1.2) * 0.12
-    if (ring.current) ring.current.rotation.z += dt * 0.6
+  const bar = useRef<THREE.MeshBasicMaterial>(null)
+  useFrame((state) => {
+    if (!g.current || !animate) return
+    const lift = Math.max(0, Math.sin(state.clock.elapsedTime * 1.4 - Math.hypot(t.x, t.z) * 1.2))
+    g.current.position.y = 0.15 + lift * 0.32
+    g.current.rotation.x = lift * 0.08 * Math.sign(t.z)
+    g.current.rotation.z = -lift * 0.08 * Math.sign(t.x)
+    if (bar.current) bar.current.opacity = 0.25 + lift * 0.75
   })
   return (
-    <group ref={g} position={[0, 1.05, 0]}>
-      <mesh>
-        <icosahedronGeometry args={[0.48, 1]} />
-        <meshStandardMaterial color={palette.chrome} roughness={0.25} metalness={0.6} flatShading />
+    <group ref={g} position={[t.x, 0.15, t.z]}>
+      <RoundedBox args={[0.86, 0.16, 0.86]} radius={0.04} smoothness={2}>
+        <meshStandardMaterial color={t.tone.body} roughness={0.6} />
+      </RoundedBox>
+      <mesh position={[0, 0.082, -0.08]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.66, 0.42]} />
+        <meshStandardMaterial color={t.tone.screen} roughness={0.4} />
       </mesh>
-      <mesh ref={ring} rotation={[Math.PI / 2.4, 0, 0]}>
-        <torusGeometry args={[0.8, 0.02, 8, 64]} />
-        <meshBasicMaterial color={palette.amber} transparent opacity={0.7} />
+      <mesh position={[-0.12, 0.083, 0.24]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.42, 0.06]} />
+        <meshBasicMaterial ref={bar} color={t.tone.bar} transparent opacity={0.3} />
       </mesh>
     </group>
   )
 }
 
+/** Sparks travelling on arcs from the modules into the orb: the summary the AI gets to see. */
+const SPARKS = 30
+function Sparks({ animate }: { animate: boolean }) {
+  const mesh = useRef<THREE.InstancedMesh>(null)
+  const data = useMemo(() => Array.from({ length: SPARKS }, (_, i) => ({ t: TILES[(i * 7) % TILES.length], off: (i * 0.618) % 1, speed: 0.28 + (i % 5) * 0.05 })), [])
+  const m = useMemo(() => new THREE.Matrix4(), [])
+  useFrame((state) => {
+    const im = mesh.current
+    if (!im) return
+    const time = animate ? state.clock.elapsedTime : 0
+    data.forEach((d, i) => {
+      const p = (time * d.speed + d.off) % 1
+      const a = (1 - p) * (1 - p)
+      const b = 2 * (1 - p) * p
+      const c = p * p
+      const x = a * d.t.x + b * d.t.x * 0.45
+      const y = a * 0.35 + b * 1.9 + c * 1.1
+      const z = a * d.t.z + b * d.t.z * 0.45
+      const s = Math.sin(p * Math.PI) * 0.045 + 0.004
+      m.makeScale(s, s, s).setPosition(x, y, z)
+      im.setMatrixAt(i, m)
+    })
+    im.instanceMatrix.needsUpdate = true
+  })
+  return (
+    <instancedMesh ref={mesh} args={[undefined, undefined, SPARKS]}>
+      <sphereGeometry args={[1, 8, 8]} />
+      <meshBasicMaterial color={palette.amber} toneMapped={false} />
+    </instancedMesh>
+  )
+}
+
+/** A ring rippling out from the orb: a suggestion going out, waiting for approval. */
+function Ripple({ animate, burst }: { animate: boolean; burst: number }) {
+  const ring = useRef<THREE.Mesh>(null)
+  const mat = useRef<THREE.MeshBasicMaterial>(null)
+  const start = useRef<number | null>(null)
+  useEffect(() => {
+    start.current = null // restart on every burst
+  }, [burst])
+  useFrame((state) => {
+    if (!ring.current || !mat.current) return
+    if (!animate) {
+      mat.current.opacity = 0
+      return
+    }
+    const time = state.clock.elapsedTime
+    if (start.current === null) start.current = time
+    const p = ((time - start.current) % 3.2) / 3.2
+    ring.current.scale.setScalar(0.9 + p * 1.6)
+    mat.current.opacity = (1 - p) * 0.55
+  })
+  return (
+    <mesh ref={ring} position={[0, 0.09, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[0.94, 1, 72]} />
+      <meshBasicMaterial ref={mat} color={palette.amber} transparent opacity={0} side={THREE.DoubleSide} />
+    </mesh>
+  )
+}
+
+function Orb({ animate, hovered, burst, onBurst }: { animate: boolean; hovered: boolean; burst: number; onBurst: () => void }) {
+  const g = useRef<THREE.Group>(null)
+  const core = useRef<THREE.Mesh>(null)
+  const ringA = useRef<THREE.Mesh>(null)
+  const ringB = useRef<THREE.Mesh>(null)
+  const light = useRef<THREE.PointLight>(null)
+  const boost = useRef(0)
+  const glow = useRef(0)
+  useEffect(() => {
+    if (burst) boost.current = 1
+  }, [burst])
+  useFrame((state, dt) => {
+    if (!animate) return
+    const time = state.clock.elapsedTime
+    boost.current = Math.max(0, boost.current - dt * 0.8)
+    glow.current += ((hovered ? 1 : 0) - glow.current) * Math.min(1, dt * 4)
+    const spin = 0.4 + boost.current * 6
+    if (g.current) g.current.position.y = 1.1 + Math.sin(time * 1.2) * 0.12
+    if (core.current) {
+      core.current.rotation.y += dt * spin
+      core.current.rotation.x += dt * spin * 0.4
+      core.current.scale.setScalar(1 + Math.sin(time * 2.4) * 0.04 + boost.current * 0.25)
+    }
+    if (ringA.current) ringA.current.rotation.z += dt * (0.7 + boost.current * 4)
+    if (ringB.current) ringB.current.rotation.z -= dt * (0.5 + boost.current * 3)
+    if (light.current) light.current.intensity = 1.2 + glow.current * 1.5 + boost.current * 4 + Math.sin(time * 2.4) * 0.3
+  })
+  return (
+    <group
+      ref={g}
+      position={[0, 1.1, 0]}
+      onClick={(e) => {
+        e.stopPropagation()
+        onBurst()
+      }}
+      onPointerOver={() => (document.body.style.cursor = 'pointer')}
+      onPointerOut={() => (document.body.style.cursor = '')}
+    >
+      <mesh ref={core}>
+        <icosahedronGeometry args={[0.46, 1]} />
+        <meshStandardMaterial color={palette.chrome} roughness={0.2} metalness={0.7} flatShading />
+      </mesh>
+      <mesh ref={ringA} rotation={[Math.PI / 2.4, 0, 0]}>
+        <torusGeometry args={[0.78, 0.018, 8, 72]} />
+        <meshBasicMaterial color={palette.amber} transparent opacity={0.8} />
+      </mesh>
+      <mesh ref={ringB} rotation={[Math.PI / 1.7, 0.5, 0]}>
+        <torusGeometry args={[0.92, 0.01, 8, 72]} />
+        <meshBasicMaterial color={palette.ivory} transparent opacity={0.45} />
+      </mesh>
+      <pointLight ref={light} color={palette.amber} intensity={1.2} distance={4} decay={2} />
+    </group>
+  )
+}
+
 function OsScene({ animate, hovered }: SceneProps) {
+  const [burst, setBurst] = useState(0)
   return (
     <TiltRig animate={animate} hovered={hovered} base={[0, 0.6, 0]}>
       <RoundedBox args={[5, 0.12, 5]} radius={0.05} smoothness={3}>
         <meshStandardMaterial color="#1b1b19" roughness={0.9} />
       </RoundedBox>
+      <gridHelper args={[5, 20, '#3a3934', '#232320']} position={[0, 0.065, 0]} />
       {TILES.map((t) => (
         <Tile key={t.i} t={t} animate={animate} />
       ))}
-      <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.075, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.9, 48]} />
-        <meshBasicMaterial color={palette.stone} transparent opacity={0.18} />
+        <meshBasicMaterial color={palette.stone} transparent opacity={0.14} />
       </mesh>
-      <Orb animate={animate} />
+      <Ripple animate={animate} burst={burst} />
+      <Sparks animate={animate} />
+      <Orb animate={animate} hovered={hovered} burst={burst} onBurst={() => setBurst((n) => n + 1)} />
     </TiltRig>
   )
 }

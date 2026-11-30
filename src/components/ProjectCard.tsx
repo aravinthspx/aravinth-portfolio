@@ -72,7 +72,7 @@ export function ProjectCard({ project, index }: { project: Project; index: numbe
             ) : (
               <>
                 {green ? 'Abstract farmland' : os ? 'Abstract workspace' : 'Abstract campus'}
-                {webgl && <span className="hidden lg:inline"> — {green ? 'hover, then click a tree' : os ? 'hover to tilt' : 'hover or click a building'}</span>}
+                {webgl && <span className="hidden lg:inline"> — {green ? 'hover, then click a tree' : os ? 'hover, then click the orb' : 'hover or click a building'}</span>}
               </>
             )}
           </p>
