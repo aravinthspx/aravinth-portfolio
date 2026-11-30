@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { AnimatePresence, animate, motion, usePresence } from 'motion/react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, usePresence } from 'motion/react'
 import { profile } from '../content/profile'
 import { useMotionPref } from '../lib/motion'
 
@@ -14,6 +14,7 @@ const SOLID_AT = 4900 // the dotted name melts into solid letters
 const SOLID_MS = 1100
 const REEL_MS = 6400 // then the camera flies through the "M"
 const ZOOM_MS = 2000
+const SETTLE_MAX = 700 // longest we wait for the site underneath to finish mounting before the zoom
 
 /** True the first time the home page is opened in this browser session. */
 export function shouldShowIntro(pathname: string) {
@@ -29,10 +30,10 @@ export function shouldShowIntro(pathname: string) {
 const facts = [
   { label: 'Role', text: 'AI/ML Engineering Student' },
   { label: 'Studying', text: 'B.Tech CSE (AI & ML), SRM IST Ramapuram' },
-  { label: 'Building', text: 'Agri-Yield Pro, SITTO' },
+  { label: 'Building', text: 'Agri-Yield Pro, SITTO, Aravinth OS' },
 ]
 
-/** Where the name sits on screen; shared by the particle canvas and the zoom mask. */
+/** Where the name sits on screen; shared by the particle canvas and the zoom. */
 type Layout = {
   w: number
   h: number
@@ -49,6 +50,7 @@ type Layout = {
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 const easeSine = (p: number) => 0.5 - 0.5 * Math.cos(Math.PI * p)
 const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2)
+const cssVar = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
 
 /** Lays the name out for the current viewport and samples its pixels into particle targets. */
 function measure(): Layout {
@@ -69,22 +71,31 @@ function measure(): Layout {
   const mStart = x + ctx.measureText(name.slice(0, name.lastIndexOf('M'))).width
   const mEnd = mStart + ctx.measureText('M').width
 
-  c.width = w
-  c.height = h
+  // Only rasterise the strip the name occupies (not the whole screen) so the first frame comes quickly.
+  const left = Math.max(0, x - 8)
+  const top = Math.max(0, Math.round(y - size * 1.1))
+  const bw = Math.min(w - left, Math.ceil(tw) + 16)
+  const bh = Math.min(h - top, Math.ceil(size * 1.5))
+  c.width = bw
+  c.height = bh
   ctx.font = font
   ctx.fillStyle = '#fff'
-  ctx.fillText(name, x, y)
-  const data = ctx.getImageData(0, 0, w, h).data
-  const filled = (px: number, py: number) => px >= 0 && py >= 0 && px < w && py < h && data[(py * w + px) * 4 + 3] > 128
+  ctx.fillText(name, x - left, y - top)
+  const data = ctx.getImageData(0, 0, bw, bh).data
+  const filled = (px: number, py: number) => {
+    const lx = px - left
+    const ly = py - top
+    return lx >= 0 && ly >= 0 && lx < bw && ly < bh && data[(ly * bw + lx) * 4 + 3] > 128
+  }
 
   // denser for bigger type, but capped so slow phones stay smooth
   let gap = Math.max(3, Math.round(size / 40))
   let points: { x: number; y: number }[] = []
   for (;;) {
     points = []
-    for (let py = y - size; py < y + size * 0.3; py += gap)
+    for (let py = top; py < top + bh; py += gap)
       for (let px = x; px < x + tw; px += gap) if (filled(px, py)) points.push({ x: px, y: py })
-    if (points.length <= 2600) break
+    if (points.length <= 2200) break
     gap++
   }
 
@@ -113,6 +124,9 @@ function measure(): Layout {
  * On the way out the camera flies through the "M": the letters become windows onto the site
  * (already mounting underneath) and the "M" grows until it fills the screen.
  * Escape or "Skip intro" goes straight to the fly-through; with reduced motion the intro is not shown.
+ *
+ * Performance: everything per-frame is drawn on canvas or written straight to the DOM through refs.
+ * React renders only at the few phase changes, and only transform / opacity are animated in CSS.
  */
 export function IntroGate({ open, onEnter }: { open: boolean; onEnter: () => void }) {
   const { reduced } = useMotionPref()
@@ -136,18 +150,20 @@ export function IntroGate({ open, onEnter }: { open: boolean; onEnter: () => voi
 function Overlay({ onEnter }: { onEnter: () => void }) {
   const [isPresent, safeToRemove] = usePresence()
   const [layout, setLayout] = useState<Layout | null>(null)
-  const [t, setT] = useState(0)
+  const [details, setDetails] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const zoomGroup = useRef<SVGGElement>(null)
-  const sheetRef = useRef<SVGRectElement>(null)
-  const fillRef = useRef<SVGGElement>(null)
+  const zoomCanvas = useRef<HTMLCanvasElement>(null)
+  const counter = useRef<HTMLParagraphElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
   const solid = useRef(0) // how solid the name is when the exit starts (0 dots .. 1 letters)
+  const leavingRef = useRef(false)
   const skip = useRef<HTMLButtonElement>(null)
   const done = useRef(onEnter)
   useEffect(() => {
     done.current = onEnter
   }, [onEnter])
   const leaving = !isPresent
+  leavingRef.current = leaving
 
   // lock scroll, Escape to skip
   useEffect(() => {
@@ -176,68 +192,93 @@ function Overlay({ onEnter }: { onEnter: () => void }) {
     }
   }, [])
 
-  // particles
+  // particles + counter + progress bar, all in one rAF loop with no React renders per frame
   useEffect(() => {
     if (!layout || !canvas.current) return
     const cv = canvas.current
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    cv.width = layout.w * dpr
-    cv.height = layout.h * dpr
-    const ctx = cv.getContext('2d')!
-    ctx.scale(dpr, dpr)
-    const color = getComputedStyle(document.documentElement).getPropertyValue('--color-cream').trim() || '#f4f4f3'
+    cv.width = Math.round(layout.w * dpr)
+    cv.height = Math.round(layout.h * dpr)
+    const ctx = cv.getContext('2d', { alpha: true })!
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    const color = cssVar('--color-cream', '#f4f4f3')
     const rand = (a: number, b: number) => a + Math.random() * (b - a)
     const { w, h } = layout
-    const make = (tx: number | null, ty: number | null) => ({
-      x0: rand(-40, w + 40),
-      y0: rand(-40, h + 40),
-      vx: rand(-0.018, 0.018),
-      vy: rand(-0.014, 0.01),
-      tx,
-      ty,
-      delay: tx === null ? 0 : GATHER_AT + ((tx - layout.x) / (w - 2 * layout.x || 1)) * 900 + rand(0, 350),
-      a: rand(0.25, 0.9),
-      ph: rand(0, Math.PI * 2),
-    })
-    const parts = [...layout.points.map((p) => make(p.x, p.y)), ...Array.from({ length: 140 }, () => make(null, null))]
+    const span = w - 2 * layout.x || 1
+    const n = layout.points.length + 140
+    // flat typed arrays: no per-frame allocation, cache-friendly loop
+    const X0 = new Float32Array(n), Y0 = new Float32Array(n), VX = new Float32Array(n), VY = new Float32Array(n)
+    const TX = new Float32Array(n), TY = new Float32Array(n), D = new Float32Array(n), A = new Float32Array(n), PH = new Float32Array(n)
+    const targets = layout.points.length
+    for (let i = 0; i < n; i++) {
+      X0[i] = rand(-40, w + 40)
+      Y0[i] = rand(-40, h + 40)
+      VX[i] = rand(-0.018, 0.018)
+      VY[i] = rand(-0.014, 0.01)
+      A[i] = rand(0.25, 0.9)
+      PH[i] = rand(0, Math.PI * 2)
+      if (i < targets) {
+        TX[i] = layout.points[i].x
+        TY[i] = layout.points[i].y
+        D[i] = GATHER_AT + ((TX[i] - layout.x) / span) * 900 + rand(0, 350)
+      }
+    }
+    ctx.fillStyle = color
+    ctx.font = layout.font
 
     const start = performance.now()
     let raf = 0
     let finished = false
+    let shownPct = -1
+    let shownDetails = false
     const frame = (now: number) => {
+      if (leavingRef.current) return // the exit takes over; stop drawing dots underneath it
       const e = now - start
       ctx.clearRect(0, 0, w, h)
-      ctx.fillStyle = color
       const q = easeSine(clamp01((e - SOLID_AT) / SOLID_MS))
       solid.current = q
-      for (const p of parts) {
-        let x = p.x0 + p.vx * e
-        let y = p.y0 + p.vy * e
-        let a = p.a * Math.min(1, e / 600) 
-        let s = layout.dot * 0.8
-        if (p.tx !== null && p.ty !== null && e > p.delay) {
-          const k = easeInOut(Math.min(1, (e - p.delay) / GATHER_MS))
-          const jitter = k === 1 ? Math.sin(e / 420 + p.ph) * 0.35 : 0
-          x = x + (p.tx - x) * k + jitter
-          y = y + (p.ty - y) * k
-          a = a + (1 - a) * k
-          s = layout.dot * (0.8 + 0.2 * k)
-        } else if (p.tx === null) {
-          a *= 0.45 + 0.35 * Math.sin(e / 700 + p.ph)
+      const fadeIn = Math.min(1, e / 600)
+      const dotBase = layout.dot * 0.8
+      for (let i = 0; i < n; i++) {
+        let x = X0[i] + VX[i] * e
+        let y = Y0[i] + VY[i] * e
+        let a = A[i] * fadeIn
+        let s = dotBase
+        if (i < targets) {
+          if (q >= 1) continue // letters are solid now; their dots are gone
+          if (e > D[i]) {
+            const k = easeInOut(Math.min(1, (e - D[i]) / GATHER_MS))
+            const jitter = k === 1 ? Math.sin(e / 420 + PH[i]) * 0.35 : 0
+            x += (TX[i] - x) * k + jitter
+            y += (TY[i] - y) * k
+            a += (1 - a) * k
+            s = layout.dot * (0.8 + 0.2 * k)
+          }
+          a *= 1 - q
+        } else {
+          a *= (0.45 + 0.35 * Math.sin(e / 700 + PH[i])) * (1 - q * 0.5)
         }
-        // letter dots dissolve into the solid name; background dots dim a little
-        a *= p.tx !== null ? 1 - q : 1 - q * 0.5
         if (a <= 0.01) continue
         ctx.globalAlpha = a
         ctx.fillRect(x - s / 2, y - s / 2, s, s)
       }
       if (q > 0) {
         ctx.globalAlpha = q
-        ctx.font = layout.font
         ctx.fillText(profile.name, layout.x, layout.y)
       }
       ctx.globalAlpha = 1
-      setT(e)
+
+      // counter + bar: write to the DOM directly, and only when the number changes
+      const pct = Math.min(100, Math.floor((e / REEL_MS) * 100))
+      if (pct !== shownPct) {
+        shownPct = pct
+        if (counter.current) counter.current.textContent = String(pct).padStart(3, '0')
+        if (bar.current) bar.current.style.transform = `scaleX(${pct / 100})`
+      }
+      if (!shownDetails && e >= DETAILS_AT) {
+        shownDetails = true
+        setDetails(true) // one render for the whole reel
+      }
       if (e >= REEL_MS && !finished) {
         finished = true
         done.current()
@@ -248,83 +289,104 @@ function Overlay({ onEnter }: { onEnter: () => void }) {
     return () => cancelAnimationFrame(raf)
   }, [layout])
 
-  // exit: fly through the "M"
-  useEffect(() => {
+  // exit: fly through the "M", drawn on a canvas (cheap per frame, unlike an animated SVG mask)
+  useLayoutEffect(() => {
     if (isPresent) return
-    const g = zoomGroup.current
-    if (!layout || !g) {
+    const cv = zoomCanvas.current
+    if (!layout || !cv) {
       safeToRemove?.()
       return
     }
-    const { ox, oy } = layout
-    const sheet = sheetRef.current
-    const fill = fillRef.current
+    const { w, h, ox, oy, font, x, y } = layout
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1)
+    cv.width = Math.round(w * dpr)
+    cv.height = Math.round(h * dpr)
+    const ctx = cv.getContext('2d')!
+    const ink = cssVar('--color-ink', '#0b0b0a')
+    const cream = cssVar('--color-cream', '#f4f4f3')
     const q0 = solid.current
     const MAX = Math.log(260)
-    const ctl = animate(0, 1, {
-      duration: ZOOM_MS / 1000,
-      // the site mounts underneath on the first exit frames; hold still while it does, so the zoom never stutters
-      delay: 0.35,
-      ease: 'linear',
-      onUpdate: (v) => {
-        // 1. solid letters turn into windows onto the site (first 40%)
-        const reveal = easeSine(clamp01(v / 0.4))
-        // 2. the fly-through: exponential scale reads as a constant forward speed; eased at both ends
-        const z = easeInOut(clamp01((v - 0.12) / 0.88))
-        const s = Math.exp(MAX * z)
-        const tf = `translate(${ox} ${oy}) scale(${s}) translate(${-ox} ${-oy})`
-        g.setAttribute('transform', tf)
-        fill?.setAttribute('transform', tf)
-        fill?.setAttribute('opacity', String(q0 * (1 - reveal)))
-        // 3. the sheet itself fades over the last stretch, so the hand-off never pops
-        sheet?.setAttribute('opacity', String(1 - easeSine(clamp01((v - 0.68) / 0.32))))
-      },
-      onComplete: () => safeToRemove?.(),
-    })
-    return () => ctl.stop()
+    ctx.font = font
+
+    const draw = (v: number) => {
+      // 1. solid letters turn into windows onto the site (first 40%)
+      const reveal = easeSine(clamp01(v / 0.4))
+      // 2. the fly-through: exponential scale reads as a constant forward speed; eased at both ends
+      const s = Math.exp(MAX * easeInOut(clamp01((v - 0.12) / 0.88)))
+      // 3. the sheet itself fades over the last stretch, so the hand-off never pops
+      const sheet = 1 - easeSine(clamp01((v - 0.68) / 0.32))
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = 1
+      ctx.clearRect(0, 0, w, h)
+      if (sheet <= 0.002) return
+      ctx.globalAlpha = sheet
+      ctx.fillStyle = ink
+      ctx.fillRect(0, 0, w, h)
+      // punch the name out of the sheet, scaled about the "M"
+      ctx.translate(ox, oy)
+      ctx.scale(s, s)
+      ctx.translate(-ox, -oy)
+      ctx.globalCompositeOperation = 'destination-out'
+      ctx.globalAlpha = 1
+      ctx.fillText(profile.name, x, y)
+      // the solid name, matching the particle canvas, fading to reveal the windows
+      const fill = q0 * (1 - reveal)
+      if (fill > 0.002) {
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.globalAlpha = fill
+        ctx.fillStyle = cream
+        ctx.fillText(profile.name, x, y)
+      }
+    }
+    draw(0) // before paint, so the hand-over from the solid sheet never flashes
+
+    // The site mounts underneath on the first exit frames. Hold still until frames are steady again
+    // (or SETTLE_MAX passes), then run the zoom on its own clock so a hitch never makes it jump.
+    let raf = 0
+    let last = performance.now()
+    const t0 = last
+    let steady = 0
+    let zoomStart = 0
+    const tick = (now: number) => {
+      if (!zoomStart) {
+        steady = now - last < 24 ? steady + 1 : 0
+        last = now
+        if (steady >= 4 || now - t0 > SETTLE_MAX) zoomStart = now
+        raf = requestAnimationFrame(tick)
+        return
+      }
+      const v = clamp01((now - zoomStart) / ZOOM_MS)
+      draw(v)
+      if (v < 1) raf = requestAnimationFrame(tick)
+      else safeToRemove?.()
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
   }, [isPresent, layout, safeToRemove])
 
-  const progress = Math.min(100, Math.round((t / REEL_MS) * 100))
-  const showDetails = t >= DETAILS_AT && !leaving
+  const showDetails = details && !leaving
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`${profile.name}, intro`} className="fixed inset-0 z-[70] overflow-hidden text-cream">
-      {/* solid sheet while the reel plays; replaced by the masked sheet on exit */}
+      {/* solid sheet while the reel plays; replaced by the zoom canvas on exit */}
       {!leaving && <div className="absolute inset-0 bg-ink" aria-hidden="true" />}
-
-      {/* zoom mask: the sheet with the name cut out of it */}
-      {leaving && layout && (
-        <svg className="absolute inset-0 size-full" aria-hidden="true">
-          <defs>
-            <mask id="intro-m-mask" maskUnits="userSpaceOnUse" x="0" y="0" width={layout.w} height={layout.h}>
-              <rect width={layout.w} height={layout.h} fill="#fff" />
-              <g ref={zoomGroup}>
-                <text x={layout.x} y={layout.y} fontFamily="'Bricolage Grotesque', system-ui, sans-serif" fontSize={layout.size} fill="#000">
-                  {profile.name}
-                </text>
-              </g>
-            </mask>
-          </defs>
-          <rect ref={sheetRef} width={layout.w} height={layout.h} fill="var(--color-ink)" mask="url(#intro-m-mask)" />
-          {/* the solid name, matching the canvas, which fades to reveal the windows */}
-          <g ref={fillRef} opacity={solid.current}>
-            <text x={layout.x} y={layout.y} fontFamily="'Bricolage Grotesque', system-ui, sans-serif" fontSize={layout.size} fill="var(--color-cream)">
-              {profile.name}
-            </text>
-          </g>
-        </svg>
-      )}
+      {leaving && layout && <canvas ref={zoomCanvas} aria-hidden="true" className="absolute inset-0 size-full" />}
 
       <canvas
         ref={canvas}
         aria-hidden="true"
-        className="absolute inset-0 size-full transition-opacity duration-500"
+        className="absolute inset-0 size-full transition-opacity duration-500 will-change-[opacity]"
         style={{ opacity: leaving ? 0 : 1 }}
       />
       <h2 className="sr-only">{profile.name}</h2>
 
       {/* chrome: top bar, facts, counter. Fades out as the fly-through starts. */}
-      <div className="pointer-events-none absolute inset-0 transition-[opacity,transform] duration-500 ease-out" style={{ opacity: leaving ? 0 : 1, transform: leaving ? 'scale(1.04)' : 'none' }}>
+      <div
+        className="pointer-events-none absolute inset-0 transition-[opacity,transform] duration-500 ease-out will-change-[opacity,transform]"
+        style={{ opacity: leaving ? 0 : 1, transform: leaving ? 'scale(1.04)' : 'none' }}
+      >
         <div className="container-x flex items-center gap-3 pt-6 text-sm text-muted sm:pt-8">
           <span className="size-1.5 animate-pulse rounded-full bg-cream" aria-hidden="true" />
           Portfolio
@@ -341,7 +403,7 @@ function Overlay({ onEnter }: { onEnter: () => void }) {
             {facts.map((f) => (
               <motion.li
                 key={f.label}
-                variants={{ hide: { opacity: 0, y: 14, filter: 'blur(6px)' }, show: { opacity: 1, y: 0, filter: 'blur(0px)' } }}
+                variants={{ hide: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0 } }}
                 transition={{ duration: 0.9, ease: SOFT }}
               >
                 <span className="block text-xs text-muted">{f.label}</span>
@@ -356,12 +418,12 @@ function Overlay({ onEnter }: { onEnter: () => void }) {
             <p className="max-w-[28ch] text-cream-2 transition-opacity duration-700 [@media(max-height:640px)]:hidden" style={{ opacity: showDetails ? 1 : 0 }}>
               {profile.tagline}
             </p>
-            <p className="tabular-nums text-muted" aria-live="off">
-              {String(progress).padStart(3, '0')}
+            <p ref={counter} className="tabular-nums text-muted" aria-live="off">
+              000
             </p>
           </div>
           <div className="h-px w-full bg-line" aria-hidden="true">
-            <div className="h-full bg-cream" style={{ width: `${progress}%` }} />
+            <div ref={bar} className="h-full w-full origin-left bg-cream" style={{ transform: 'scaleX(0)' }} />
           </div>
         </div>
       </div>
