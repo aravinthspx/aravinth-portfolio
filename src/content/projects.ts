@@ -389,7 +389,7 @@ export const projects: Project[] = [
     filters: ['AI/ML', 'Full Stack', 'Web Development'],
     categories: ['Full-Stack Development', 'Generative AI', 'Productivity', 'Security & Privacy'],
     // ▼ Paste your real URLs here (keep null to show "Coming soon")
-    links: { liveDemo: null, github: null, video: null, videoPoster: '/images/student-os/dashboard-800.webp' },
+    links: { liveDemo: null, github: null, video: '/videos/aravinth-os-demo.mp4', videoPoster: '/images/student-os/dashboard-800.webp' },
     caseTitle: 'One private workspace for classes, deadlines, exams and notes — with an AI that only suggests',
     type: 'Student workspace web app',
     summary:
