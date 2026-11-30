@@ -237,7 +237,7 @@
 .float {
   animation: float-y 6s ease-in-out infinite;
 }
-/* Theme switch: the rope animates its own circular reveal, so turn off the default crossfade. */
+/* Theme switch: it animates its own circular reveal, so turn off the default crossfade. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;

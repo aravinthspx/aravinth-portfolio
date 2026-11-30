@@ -8,7 +8,7 @@ import { gmailUrl } from '../lib/email'
 import { CursorPreview, MenuBigNumber, RollText, menuInfo } from './MenuExtras'
 import { GitHubIcon, LinkedInIcon } from './ui'
 import { PaletteButton, useCommandPalette } from './CommandPalette'
-import { RopeSwitch } from './RopeSwitch'
+import { ThemeSwitch } from './ThemeSwitch'
 
 const links = navSections.map((sec) => ({ id: sec.id, hash: `#${sec.id}`, label: sec.label }))
 
@@ -198,6 +198,7 @@ export function Nav() {
                 Let’s talk
               </Link>
             </motion.span>
+            {!open && <ThemeSwitch className="ml-1" />}
             {profile.resumeUrl && (
               <a href={profile.resumeUrl} className="rounded-full px-3 py-2 text-sm text-cream-2 hover:text-cream" target="_blank" rel="noreferrer">
                 Resume
@@ -205,14 +206,11 @@ export function Nav() {
             )}
           </div>
 
-          <MenuButton open={open} onToggle={() => setOpen((v) => !v)} btnRef={btnRef} />
-        </nav>
-        {/* theme pull-cord hangs from the bar's right end */}
-        {!open && (
-          <div className="pointer-events-none relative mx-auto max-w-7xl">
-            <RopeSwitch />
+          <div className="flex items-center gap-2 xl:hidden">
+            {!open && <ThemeSwitch className="md:hidden" />}
+            <MenuButton open={open} onToggle={() => setOpen((v) => !v)} btnRef={btnRef} />
           </div>
-        )}
+        </nav>
       </motion.header>
 
       <AnimatePresence>

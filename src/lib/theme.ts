@@ -14,7 +14,7 @@ function saved(): Theme | null {
   }
 }
 
-// Night is the site's default look; only an explicit choice from the rope switch changes it.
+// Night is the site's default look; only an explicit choice from the theme switch changes it.
 const effective = (): Theme => saved() ?? 'dark'
 
 /** Applies a theme to <html> and the browser chrome colour. */
