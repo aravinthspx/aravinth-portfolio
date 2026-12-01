@@ -172,6 +172,7 @@ function Stage({ project: p, reduced }: { project: Project; reduced: boolean }) 
   const shots = shotsOf(p)
   const [[i, dir], setPage] = useState<[number, number]>([0, 0])
   const shot = shots[i]
+  const [peek, setPeek] = useState<number | null>(null)
   const go = (step: number) => shots.length > 1 && setPage(([n]) => [(n + step + shots.length) % shots.length, step])
   const jump = (n: number) => n !== i && setPage([n, n > i ? 1 : -1])
 
@@ -299,24 +300,66 @@ function Stage({ project: p, reduced }: { project: Project; reduced: boolean }) 
         )}
       </motion.div>
 
-      {/* thumbnails */}
+      {/* screen tour: a segmented progress line, then every screen as a labelled chip */}
       {shots.length > 1 && (
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Choose a screen">
-          {shots.map((s, n) => (
-            <button
-              key={s.src}
-              type="button"
-              onClick={() => jump(n)}
-              aria-label={`Show ${s.title}`}
-              aria-current={n === i}
-              className={`relative h-12 w-20 shrink-0 cursor-pointer overflow-hidden rounded-lg border bg-ink transition sm:h-14 sm:w-24 ${
-                n === i ? 'border-cream opacity-100' : 'border-line opacity-55 hover:opacity-100'
-              }`}
-            >
-              <img src={s.small} alt="" loading="lazy" decoding="async" className="size-full object-cover object-top" />
-              {n === i && <motion.span layoutId={reduced ? undefined : 'thumb-ring'} className="absolute inset-0 rounded-lg ring-2 ring-cream ring-inset" />}
-            </button>
-          ))}
+        <div className="mt-4">
+          <div className="flex gap-1" aria-hidden="true">
+            {shots.map((s, n) => (
+              <span key={s.src} className="h-1 flex-1 overflow-hidden rounded-full bg-line">
+                <motion.span
+                  className="block h-full origin-left rounded-full bg-cream"
+                  initial={false}
+                  animate={{ scaleX: n <= i ? 1 : 0, opacity: n === i ? 1 : 0.45 }}
+                  transition={{ duration: reduced ? 0 : 0.35, ease: EASE, delay: reduced ? 0 : Math.abs(n - i) * 0.03 }}
+                />
+              </span>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Choose a screen">
+            {shots.map((s, n) => {
+              const on = n === i
+              return (
+                <span key={s.src} className="relative" onMouseEnter={() => setPeek(n)} onMouseLeave={() => setPeek(null)}>
+                <motion.button
+                  type="button"
+                  onClick={() => jump(n)}
+                  aria-current={on}
+                  whileHover={reduced ? undefined : { y: -2 }}
+                  whileTap={{ scale: 0.95 }}
+                  transition={spring}
+                  className={`relative inline-flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-3.5 pl-1.5 text-xs font-medium transition-colors ${
+                    on ? 'border-accent text-ink' : 'border-line text-cream-2 hover:text-cream max-sm:pr-1.5'
+                  }`}
+                >
+                  {on && <motion.span layoutId={reduced ? undefined : 'screen-chip'} className="absolute inset-0 rounded-full bg-accent" transition={spring} aria-hidden="true" />}
+                  <span
+                    className={`relative grid size-5 place-items-center rounded-full font-mono text-[10px] tabular-nums ${on ? 'bg-ink/20 text-ink' : 'bg-cream/10 text-muted'}`}
+                    aria-hidden="true"
+                  >
+                    {n + 1}
+                  </span>
+                  <span className={`relative ${on ? '' : 'max-sm:sr-only'}`}>{s.title}</span>
+
+                </motion.button>
+                  {/* hover peek of the screen, for mouse users */}
+                  <AnimatePresence>
+                    {peek === n && !on && (
+                      <motion.span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-44 overflow-hidden rounded-lg border border-line bg-ink shadow-xl [@media(hover:hover)]:block"
+                        initial={{ opacity: 0, y: 6, x: '-50%', scale: 0.95 }}
+                        animate={{ opacity: 1, y: 0, x: '-50%', scale: 1 }}
+                        exit={{ opacity: 0, y: 4, x: '-50%', scale: 0.97 }}
+                        transition={{ duration: reduced ? 0 : 0.18 }}
+                      >
+                        <img src={s.small} alt="" className="aspect-video w-full object-cover object-top" />
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </span>
+              )
+            })}
+          </div>
         </div>
       )}
 
