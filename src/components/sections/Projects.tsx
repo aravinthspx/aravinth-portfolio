@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { AnimatePresence, motion, useInView } from 'motion/react'
+import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { AnimatePresence, motion, useMotionValue, useSpring } from 'motion/react'
 import { projects, type Project } from '../../content/projects'
 import { Heading } from '../Heading'
 import { ProjectCard } from '../ProjectCard'
+import { ArrowIcon } from '../ui'
 import { ReposStrip } from './Repos'
 import { spring, useMotionPref } from '../../lib/motion'
 
 type Filter = 'All' | Project['filters'][number]
+type Shot = NonNullable<Project['screens'][number]['image']> & { title: string; caption: string }
 
-const CYCLE = 9 // seconds each project stays featured before the showcase moves on
 const EASE = [0.22, 1, 0.36, 1] as const
 
-/** Screenshots shown inside a showcase panel (the real ones only, never mockups). */
-const shotsOf = (p: Project) => p.screens.flatMap((s) => (s.image ? [s.image] : [])).slice(0, 3)
+/** Real screenshots of a project, in order (mockup-only screens are left out). */
+const shotsOf = (p: Project): Shot[] => p.screens.flatMap((s) => (s.image ? [{ ...s.image, title: s.title, caption: s.caption }] : []))
 
 export function ProjectsSection() {
   const { reduced } = useMotionPref()
@@ -21,37 +23,17 @@ export function ProjectsSection() {
   const shown = projects.filter((p) => filter === 'All' || p.filters.includes(filter))
 
   const [selected, setSelected] = useState(projects[0].slug)
-  const [hovered, setHovered] = useState<string | null>(null)
-  const [paused, setPaused] = useState(false)
-  const [touched, setTouched] = useState(false) // once the visitor picks a project, stop auto-advancing
-  const rail = useRef<HTMLDivElement>(null)
-  const inView = useInView(rail, { amount: 0.4 })
-
-  // keep the selection inside the current filter
   const active = shown.find((p) => p.slug === selected) ?? shown[0]
-  const open = hovered ?? active?.slug
-  const auto = !reduced && !touched && !paused && inView && shown.length > 1
 
-  const go = (step: number) => {
-    const i = shown.findIndex((p) => p.slug === active.slug)
-    return shown[(i + step + shown.length) % shown.length]
-  }
-
-  const pick = (slug: string) => {
-    setSelected(slug)
-    setTouched(true)
-  }
-
-  const onKey = (e: KeyboardEvent) => {
-    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
-    if (!step) return
+  const onListKey = (e: KeyboardEvent) => {
+    const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0
+    if (!step || !active) return
     e.preventDefault()
-    const next = go(step)
-    pick(next.slug)
-    rail.current?.querySelector<HTMLButtonElement>(`[data-slug="${next.slug}"]`)?.focus()
+    const i = shown.findIndex((p) => p.slug === active.slug)
+    const next = shown[(i + step + shown.length) % shown.length]
+    setSelected(next.slug)
+    document.getElementById(`tab-${next.slug}`)?.focus()
   }
-
-  useEffect(() => setHovered(null), [filter])
 
   return (
     <section id="projects" aria-labelledby="projects-title" className="relative py-24 md:py-32">
@@ -84,50 +66,92 @@ export function ProjectsSection() {
           })}
         </div>
 
-        {/* Showcase rail: every project side by side; hover to peek, click (or arrow keys) to feature it */}
-        <div
-          ref={rail}
-          role="tablist"
-          aria-label="Choose a project"
-          aria-orientation="horizontal"
-          onKeyDown={onKey}
-          onMouseEnter={() => setPaused(true)}
-          onMouseLeave={() => {
-            setPaused(false)
-            setHovered(null)
-          }}
-          onFocus={() => setPaused(true)}
-          onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setPaused(false)}
-          className="mb-8 flex flex-col gap-3 lg:h-[380px] lg:flex-row"
-        >
-          <AnimatePresence initial={false} mode="popLayout">
-            {shown.map((p) => (
-              <ShowcasePanel
-                key={p.slug}
-                project={p}
-                number={projects.indexOf(p) + 1}
-                expanded={open === p.slug}
-                selected={active?.slug === p.slug}
-                auto={auto && active?.slug === p.slug}
-                reduced={reduced}
-                onPeek={() => setHovered(p.slug)}
-                onPick={() => pick(p.slug)}
-                onCycleEnd={() => setSelected(go(1).slug)}
-              />
-            ))}
-          </AnimatePresence>
+        <div className="grid gap-5 lg:grid-cols-12 lg:gap-8">
+          {/* project picker: a column of big rows on desktop, three tabs on phones */}
+          <div className="lg:col-span-4">
+            <p className="mb-3 hidden font-mono text-[11px] uppercase tracking-wider text-muted lg:block">Pick a project</p>
+            <div
+              role="tablist"
+              aria-label="Projects"
+              aria-orientation="vertical"
+              onKeyDown={onListKey}
+              className="grid grid-cols-3 gap-2 lg:grid-cols-1 lg:gap-3"
+            >
+              <AnimatePresence initial={false} mode="popLayout">
+                {shown.map((p) => {
+                  const on = p.slug === active?.slug
+                  const n = projects.indexOf(p) + 1
+                  return (
+                    <motion.button
+                      key={p.slug}
+                      layout={!reduced}
+                      type="button"
+                      role="tab"
+                      id={`tab-${p.slug}`}
+                      aria-selected={on}
+                      aria-controls="project-stage"
+                      tabIndex={on ? 0 : -1}
+                      onClick={() => setSelected(p.slug)}
+                      initial={{ opacity: 0, x: -12 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -12 }}
+                      whileHover={reduced || on ? undefined : { x: 6 }}
+                      whileTap={{ scale: 0.97 }}
+                      transition={spring}
+                      className={`group relative cursor-pointer overflow-hidden rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream lg:p-5 ${
+                        on ? 'border-accent text-ink' : 'border-line text-cream hover:border-cream-2/40'
+                      }`}
+                    >
+                      {on && <motion.span layoutId="project-pick" className="absolute inset-0 bg-accent" transition={reduced ? { duration: 0 } : spring} aria-hidden="true" />}
+                      <span className="relative flex items-center gap-3 lg:gap-4">
+                        <span
+                          className={`hidden font-display text-4xl font-bold leading-none tracking-tight lg:block ${on ? 'text-ink/40' : 'text-cream/15 group-hover:text-cream/30'}`}
+                          aria-hidden="true"
+                        >
+                          0{n}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className={`block font-mono text-[10px] uppercase tracking-wider lg:hidden ${on ? 'text-ink/60' : 'text-muted'}`}>0{n}</span>
+                          <span className="block font-display text-sm font-bold leading-tight tracking-tight sm:text-base lg:text-xl">{p.name}</span>
+                          <span className={`mt-0.5 hidden text-sm leading-snug lg:line-clamp-2 ${on ? 'text-ink/70' : 'text-muted'}`}>{p.type}</span>
+                        </span>
+                        <motion.span
+                          aria-hidden="true"
+                          className="hidden lg:block"
+                          animate={{ x: on ? 0 : -6, opacity: on ? 1 : 0 }}
+                          transition={reduced ? { duration: 0 } : spring}
+                        >
+                          <ArrowIcon />
+                        </motion.span>
+                      </span>
+                    </motion.button>
+                  )
+                })}
+              </AnimatePresence>
+            </div>
+            <p className="mt-4 hidden text-sm text-muted lg:block">
+              Use <kbd className="rounded border border-line px-1.5 font-mono text-xs">↑</kbd> <kbd className="rounded border border-line px-1.5 font-mono text-xs">↓</kbd> to switch
+              projects, and <kbd className="rounded border border-line px-1.5 font-mono text-xs">←</kbd>{' '}
+              <kbd className="rounded border border-line px-1.5 font-mono text-xs">→</kbd> on the screen to browse.
+            </p>
+          </div>
+
+          {/* the stage: a browser window that shows the selected project's real screens */}
+          <div id="project-stage" role="tabpanel" aria-labelledby={active ? `tab-${active.slug}` : undefined} className="min-w-0 lg:col-span-8">
+            {active && <Stage key={active.slug} project={active} reduced={reduced} />}
+          </div>
         </div>
 
-        {/* Featured project: the full card for whichever panel is selected */}
-        <div id="project-feature" role="tabpanel" aria-labelledby={active ? `tab-${active.slug}` : undefined} className="relative">
+        {/* full details for the selected project */}
+        <div id="project-feature" className="mt-16 scroll-mt-24">
           <AnimatePresence mode="wait" initial={false}>
             {active && (
               <motion.div
                 key={active.slug}
-                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 24, filter: 'blur(6px)' }}
-                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                exit={reduced ? { opacity: 0 } : { opacity: 0, y: -16, filter: 'blur(6px)' }}
-                transition={{ duration: reduced ? 0.15 : 0.4, ease: EASE }}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduced ? { opacity: 0 } : { opacity: 0, y: -16 }}
+                transition={{ duration: reduced ? 0.15 : 0.35, ease: EASE }}
               >
                 <ProjectCard project={active} index={projects.indexOf(active)} />
               </motion.div>
@@ -144,133 +168,189 @@ export function ProjectsSection() {
   )
 }
 
-type PanelProps = {
-  project: Project
-  number: number
-  expanded: boolean
-  selected: boolean
-  auto: boolean
-  reduced: boolean
-  onPeek: () => void
-  onPick: () => void
-  onCycleEnd: () => void
-}
-
-function ShowcasePanel({ project: p, number, expanded, selected, auto, reduced, onPeek, onPick, onCycleEnd }: PanelProps) {
+function Stage({ project: p, reduced }: { project: Project; reduced: boolean }) {
   const shots = shotsOf(p)
-  const t = reduced ? { duration: 0 } : { type: 'spring', stiffness: 170, damping: 26 } as const
+  const [[i, dir], setPage] = useState<[number, number]>([0, 0])
+  const shot = shots[i]
+  const go = (step: number) => shots.length > 1 && setPage(([n]) => [(n + step + shots.length) % shots.length, step])
+  const jump = (n: number) => n !== i && setPage([n, n > i ? 1 : -1])
+
+  // the window leans gently toward the pointer
+  const rx = useMotionValue(0)
+  const ry = useMotionValue(0)
+  const rotateX = useSpring(rx, { stiffness: 150, damping: 20 })
+  const rotateY = useSpring(ry, { stiffness: 150, damping: 20 })
+  const lean = (e: PointerEvent<HTMLDivElement>) => {
+    if (reduced || e.pointerType !== 'mouse') return
+    const r = e.currentTarget.getBoundingClientRect()
+    rx.set(((e.clientY - r.top) / r.height - 0.5) * -5)
+    ry.set(((e.clientX - r.left) / r.width - 0.5) * 6)
+  }
+  const rest = () => {
+    rx.set(0)
+    ry.set(0)
+  }
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowRight') go(1)
+    else if (e.key === 'ArrowLeft') go(-1)
+    else return
+    e.preventDefault()
+  }
 
   return (
-    <motion.button
-      layout={!reduced}
-      type="button"
-      role="tab"
-      id={`tab-${p.slug}`}
-      data-slug={p.slug}
-      aria-selected={selected}
-      aria-controls="project-feature"
-      tabIndex={selected ? 0 : -1}
-      onMouseEnter={onPeek}
-      onClick={() => {
-        onPick()
-        // on phones the card sits below the rail: bring it into view
-        if (window.matchMedia('(max-width: 1023px)').matches)
-          document.getElementById('project-feature')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
-      }}
-      initial={{ opacity: 0, scale: 0.96 }}
-      animate={{ opacity: 1, scale: 1, flexGrow: expanded ? 3.2 : 1 }}
-      exit={{ opacity: 0, scale: 0.96 }}
-      transition={{ ...t, opacity: { duration: 0.25 } }}
-      style={{ flexBasis: 0 }}
-      className={`group relative min-h-[96px] min-w-0 cursor-pointer overflow-hidden rounded-3xl border text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream lg:min-h-0 ${
-        selected ? 'border-cream/40' : 'border-line hover:border-cream-2/40'
-      } ${expanded ? 'max-lg:min-h-[330px]' : ''} bg-ink-2`}
+    <motion.div
+      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: reduced ? 0.15 : 0.45, ease: EASE }}
+      style={{ perspective: 1200 }}
     >
-      {/* screenshots: a fanned stack that spreads when the panel opens */}
-      <span aria-hidden="true" className="absolute inset-0">
-        {shots.map((s, i) => (
-          <motion.img
-            key={s.small}
-            src={s.small}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            className="absolute top-5 left-1/2 w-[58%] max-w-[420px] lg:w-[64%] rounded-xl border border-line object-cover shadow-2xl"
-            style={{ aspectRatio: '16 / 9', zIndex: shots.length - i }}
-            initial={false}
-            animate={
-              expanded
-                ? { x: `calc(-56% + ${i * 40}px)`, y: i * 16, rotate: i * 3, scale: 1 - i * 0.06, opacity: 1 - i * 0.25 }
-                : { x: '-50%', y: 24, rotate: 0, scale: 1.25, opacity: i === 0 ? 0.5 : 0 }
-            }
-            transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 140, damping: 22, delay: expanded ? i * 0.05 : 0 }}
-          />
-        ))}
-        {/* shade so the text stays readable over the screenshots */}
-        <span className="absolute inset-0 z-10 bg-gradient-to-t from-ink from-25% via-ink/70 via-50% to-transparent" />
-        {/* closed panels dim so the open one leads */}
-        <motion.span
-          className="absolute inset-0 z-10 bg-ink"
-          initial={false}
-          animate={{ opacity: expanded ? 0 : 0.55 }}
-          transition={{ duration: reduced ? 0 : 0.35 }}
-        />
-      </span>
-
-      {/* label */}
-      <span className="relative z-20 flex h-full flex-col justify-end gap-1 p-5 sm:p-6">
-        <span className="flex items-center gap-3">
-          <span className="font-mono text-[11px] uppercase tracking-wider text-muted">0{number}</span>
-          {p.logo && <img src={p.logo} alt="" className="size-6 rounded-md object-contain" />}
-          <span className="font-display text-xl font-bold tracking-tight text-cream sm:text-2xl">{p.name}</span>
-          <motion.span
-            aria-hidden="true"
-            className={`ml-auto size-8 shrink-0 place-items-center rounded-full border border-line text-cream ${expanded ? "grid" : "grid lg:hidden"}`}
-            animate={{ rotate: expanded ? 0 : -45, opacity: expanded ? 1 : 0.6 }}
-            transition={reduced ? { duration: 0 } : spring}
-          >
-            →
-          </motion.span>
-        </span>
-        <AnimatePresence initial={false}>
-          {expanded && (
-            <motion.span
-              key="more"
-              className="block overflow-hidden"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: reduced ? 0 : 0.3, ease: EASE }}
-            >
-              <span className="block text-sm text-cream-2">{p.type}</span>
-              <span className="mt-3 flex flex-wrap gap-1.5">
-                {p.stack.slice(0, 4).map((s) => (
-                  <span key={s} className="rounded-full border border-line bg-ink/60 px-2.5 py-0.5 text-[11px] text-cream-2">
-                    {s}
-                  </span>
-                ))}
-              </span>
-            </motion.span>
+      <motion.div
+        onPointerMove={lean}
+        onPointerLeave={rest}
+        style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }}
+        className="overflow-hidden rounded-2xl border border-line bg-ink-2 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.45)]"
+      >
+        {/* window bar */}
+        <div className="flex items-center gap-3 border-b border-line px-4 py-2.5">
+          <span className="flex gap-1.5" aria-hidden="true">
+            <span className="size-2.5 rounded-full bg-cream/25" />
+            <span className="size-2.5 rounded-full bg-cream/15" />
+            <span className="size-2.5 rounded-full bg-cream/10" />
+          </span>
+          <span className="min-w-0 flex-1 truncate rounded-full bg-ink px-3 py-1 text-center font-mono text-[11px] text-muted">
+            {p.name} <span className="text-cream-2/50">/</span> <span className="text-cream-2">{shot?.title ?? 'Preview'}</span>
+          </span>
+          {shots.length > 0 && (
+            <span className="font-mono text-[11px] tabular-nums text-muted" aria-hidden="true">
+              {i + 1}/{shots.length}
+            </span>
           )}
-        </AnimatePresence>
-      </span>
+        </div>
 
-      {/* progress while the showcase auto-advances; "Featured" marker once chosen */}
-      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 z-20 h-[3px] bg-line/60">
-        {selected &&
-          (auto ? (
-            <motion.span
-              key="run"
-              className="block h-full origin-left bg-cream"
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ duration: CYCLE, ease: 'linear' }}
-              onAnimationComplete={onCycleEnd}
-            />
+        {/* screen */}
+        <div
+          tabIndex={0}
+          role="group"
+          aria-roledescription="carousel"
+          aria-label={`${p.name} screenshots`}
+          onKeyDown={onKey}
+          className="group/screen relative aspect-[16/10] overflow-hidden bg-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cream"
+        >
+          {shot ? (
+            <AnimatePresence initial={false} custom={dir} mode="popLayout">
+              <motion.img
+                key={shot.src}
+                src={shot.src}
+                srcSet={`${shot.small} 800w, ${shot.src} ${shot.width}w`}
+                sizes="(min-width: 1024px) 60vw, 100vw"
+                alt={shot.alt}
+                width={shot.width}
+                height={shot.height}
+                draggable={false}
+                custom={dir}
+                variants={{
+                  enter: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * 60, scale: 0.98 }),
+                  center: { opacity: 1, x: 0, scale: 1 },
+                  leave: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * -60, scale: 0.98 }),
+                }}
+                initial="enter"
+                animate="center"
+                exit="leave"
+                transition={{ duration: reduced ? 0.15 : 0.4, ease: EASE }}
+                drag={shots.length > 1 ? 'x' : false}
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.35}
+                onDragEnd={(_, info) => {
+                  if (info.offset.x < -60 || info.velocity.x < -400) go(1)
+                  else if (info.offset.x > 60 || info.velocity.x > 400) go(-1)
+                }}
+                className="absolute inset-0 size-full cursor-grab touch-pan-y object-contain active:cursor-grabbing"
+              />
+            </AnimatePresence>
           ) : (
-            <motion.span key="still" layoutId={reduced ? undefined : 'showcase-bar'} className="block h-full bg-cream" />
+            <div className="grid size-full place-items-center text-sm text-muted">Screens coming soon</div>
+          )}
+
+          {shots.length > 1 && (
+            <>
+              <StageArrow side="left" onClick={() => go(-1)} label="Previous screen" />
+              <StageArrow side="right" onClick={() => go(1)} label="Next screen" />
+            </>
+          )}
+        </div>
+
+        {/* caption */}
+        {shot && (
+          <div className="border-t border-line px-4 py-3" aria-live="polite">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.p
+                key={shot.src}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: reduced ? 0 : 0.2 }}
+                className="text-sm text-cream-2"
+              >
+                <span className="font-semibold text-cream">{shot.title}.</span> {shot.caption}
+              </motion.p>
+            </AnimatePresence>
+          </div>
+        )}
+      </motion.div>
+
+      {/* thumbnails */}
+      {shots.length > 1 && (
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Choose a screen">
+          {shots.map((s, n) => (
+            <button
+              key={s.src}
+              type="button"
+              onClick={() => jump(n)}
+              aria-label={`Show ${s.title}`}
+              aria-current={n === i}
+              className={`relative h-12 w-20 shrink-0 cursor-pointer overflow-hidden rounded-lg border bg-ink transition sm:h-14 sm:w-24 ${
+                n === i ? 'border-cream opacity-100' : 'border-line opacity-55 hover:opacity-100'
+              }`}
+            >
+              <img src={s.small} alt="" loading="lazy" decoding="async" className="size-full object-cover object-top" />
+              {n === i && <motion.span layoutId={reduced ? undefined : 'thumb-ring'} className="absolute inset-0 rounded-lg ring-2 ring-cream ring-inset" />}
+            </button>
           ))}
+        </div>
+      )}
+
+      {/* quick actions */}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <motion.span className="inline-flex" whileHover={{ x: 4 }} whileTap={{ scale: 0.96 }} transition={spring}>
+          <Link to={`/work/${p.slug}`} className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-ink hover:bg-accent-2">
+            Read the case study <span className="sr-only">: {p.name}</span>
+            <ArrowIcon />
+          </Link>
+        </motion.span>
+        <button
+          type="button"
+          onClick={() => document.getElementById('project-feature')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-medium text-cream-2 hover:text-cream"
+        >
+          Features, stack & links ↓
+        </button>
+      </div>
+    </motion.div>
+  )
+}
+
+function StageArrow({ side, onClick, label }: { side: 'left' | 'right'; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className={`absolute top-1/2 ${side === 'left' ? 'left-3' : 'right-3'} grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-ink/85 text-cream shadow-lg backdrop-blur transition hover:scale-110 sm:opacity-0 sm:group-hover/screen:opacity-100 sm:focus-visible:opacity-100`}
+    >
+      <span aria-hidden="true" className="text-lg leading-none">
+        {side === 'left' ? '←' : '→'}
       </span>
-    </motion.button>
+    </button>
   )
 }
