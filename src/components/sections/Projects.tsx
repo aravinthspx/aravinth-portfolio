@@ -22,7 +22,10 @@ export function ProjectsSection() {
   const filters = useMemo<Filter[]>(() => ['All', ...Array.from(new Set(projects.flatMap((p) => p.filters)))], [])
   const shown = projects.filter((p) => filter === 'All' || p.filters.includes(filter))
 
-  const [selected, setSelected] = useState(projects[0].slug)
+  // which project is on stage, and which way we moved (1 = down the list, -1 = up) for the transition
+  const [[selected, pdir], setSel] = useState<[string, number]>([projects[0].slug, 1])
+  const rank = (slug: string) => projects.findIndex((p) => p.slug === slug)
+  const setSelected = (slug: string) => setSel(([cur, d]) => (slug === cur ? [cur, d] : [slug, rank(slug) > rank(cur) ? 1 : -1]))
   const active = shown.find((p) => p.slug === selected) ?? shown[0]
 
   const onListKey = (e: KeyboardEvent) => {
@@ -36,7 +39,7 @@ export function ProjectsSection() {
   }
 
   return (
-    <section id="projects" aria-labelledby="projects-title" className="relative py-24 md:py-32">
+    <section id="projects" aria-labelledby="projects-title" className="relative overflow-x-clip py-24 md:py-32">
       <div className="container-x">
         <Heading pill="Projects showcase" title="Projects" id="projects-title">
           Team prototypes where I explored how data, interfaces and backend services come together.
@@ -138,7 +141,9 @@ export function ProjectsSection() {
 
           {/* the stage: a browser window that shows the selected project's real screens */}
           <div id="project-stage" role="tabpanel" aria-labelledby={active ? `tab-${active.slug}` : undefined} className="min-w-0 lg:col-span-8">
-            {active && <Stage key={active.slug} project={active} reduced={reduced} />}
+            <AnimatePresence mode="wait" custom={pdir} initial={false}>
+              {active && <Stage key={active.slug} project={active} reduced={reduced} enterDir={pdir} />}
+            </AnimatePresence>
           </div>
         </div>
 
@@ -168,7 +173,7 @@ export function ProjectsSection() {
   )
 }
 
-function Stage({ project: p, reduced }: { project: Project; reduced: boolean }) {
+function Stage({ project: p, reduced, enterDir }: { project: Project; reduced: boolean; enterDir: number }) {
   const shots = shotsOf(p)
   const [[i, dir], setPage] = useState<[number, number]>([0, 0])
   const shot = shots[i]
@@ -201,26 +206,53 @@ function Stage({ project: p, reduced }: { project: Project; reduced: boolean }) 
 
   return (
     <motion.div
-      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: reduced ? 0.15 : 0.45, ease: EASE }}
-      style={{ perspective: 1200 }}
+      // project change: the old window swings away in 3D and the new one swings in from the other side
+      custom={enterDir}
+      variants={{
+        enter: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * 90, rotateY: d * -18, scale: 0.92, filter: 'blur(10px)' }),
+        center: { opacity: 1, x: 0, rotateY: 0, scale: 1, filter: 'blur(0px)', transition: { duration: reduced ? 0.15 : 0.65, ease: EASE } },
+        leave: (d: number) =>
+          reduced
+            ? { opacity: 0, transition: { duration: 0.1 } }
+            : { opacity: 0, x: d * -90, rotateY: d * 18, scale: 0.92, filter: 'blur(10px)', transition: { duration: 0.28, ease: [0.4, 0, 1, 1] } },
+      }}
+      initial="enter"
+      animate="center"
+      exit="leave"
+      style={{ transformPerspective: 1400 }}
     >
       <motion.div
         onPointerMove={lean}
         onPointerLeave={rest}
-        style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }}
+        style={{ rotateX, rotateY, transformPerspective: 1200 }}
         className="overflow-hidden rounded-2xl border border-line bg-ink-2 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.45)]"
       >
         {/* window bar */}
-        <div className="flex items-center gap-3 border-b border-line px-4 py-2.5">
+        <div className="relative flex items-center gap-3 border-b border-line px-4 py-2.5">
+          {/* a loading line sweeps across as the new project opens */}
+          {!reduced && (
+            <motion.span
+              aria-hidden="true"
+              className="absolute inset-x-0 -bottom-px h-[2px] origin-left bg-cream"
+              initial={{ scaleX: 0, opacity: 1 }}
+              animate={{ scaleX: 1, opacity: 0 }}
+              transition={{ scaleX: { duration: 0.8, ease: EASE, delay: 0.15 }, opacity: { duration: 0.3, delay: 0.9 } }}
+            />
+          )}
           <span className="flex gap-1.5" aria-hidden="true">
             <span className="size-2.5 rounded-full bg-cream/25" />
             <span className="size-2.5 rounded-full bg-cream/15" />
             <span className="size-2.5 rounded-full bg-cream/10" />
           </span>
           <span className="min-w-0 flex-1 truncate rounded-full bg-ink px-3 py-1 text-center font-mono text-[11px] text-muted">
-            {p.name} <span className="text-cream-2/50">/</span> <span className="text-cream-2">{shot?.title ?? 'Preview'}</span>
+            <motion.span
+              className="inline-block"
+              initial={reduced ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2, duration: 0.4, ease: EASE }}
+            >
+              {p.name} <span className="text-cream-2/50">/</span> <span className="text-cream-2">{shot?.title ?? 'Preview'}</span>
+            </motion.span>
           </span>
           {shots.length > 0 && (
             <span className="font-mono text-[11px] tabular-nums text-muted" aria-hidden="true">
@@ -238,7 +270,23 @@ function Stage({ project: p, reduced }: { project: Project; reduced: boolean }) 
           onKeyDown={onKey}
           className="group/screen relative aspect-[16/10] overflow-hidden bg-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cream"
         >
+          {/* soft blurred copy of the screen fills the letterbox around it */}
+          {shot && (
+            <img
+              src={shot.small}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 size-full scale-125 object-cover opacity-25 blur-2xl transition-opacity duration-500"
+            />
+          )}
           {shot ? (
+            <motion.div
+              // the first screen wipes up into view each time a project opens
+              className="absolute inset-0"
+              initial={reduced ? false : { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.08 }}
+              animate={{ clipPath: 'inset(0% 0% 0% 0%)', scale: 1 }}
+              transition={{ delay: 0.22, duration: 0.75, ease: EASE }}
+            >
             <AnimatePresence initial={false} custom={dir} mode="popLayout">
               <motion.img
                 key={shot.src}
@@ -269,6 +317,7 @@ function Stage({ project: p, reduced }: { project: Project; reduced: boolean }) 
                 className="absolute inset-0 size-full cursor-grab touch-pan-y object-contain active:cursor-grabbing"
               />
             </AnimatePresence>
+            </motion.div>
           ) : (
             <div className="grid size-full place-items-center text-sm text-muted">Screens coming soon</div>
           )}
@@ -319,7 +368,15 @@ function Stage({ project: p, reduced }: { project: Project; reduced: boolean }) 
             {shots.map((s, n) => {
               const on = n === i
               return (
-                <span key={s.src} className="relative" onMouseEnter={() => setPeek(n)} onMouseLeave={() => setPeek(null)}>
+                <motion.span
+                  key={s.src}
+                  className="relative"
+                  onMouseEnter={() => setPeek(n)}
+                  onMouseLeave={() => setPeek(null)}
+                  initial={reduced ? false : { opacity: 0, y: 10, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: 0.35 + n * 0.04, type: 'spring', stiffness: 380, damping: 24 }}
+                >
                 <motion.button
                   type="button"
                   onClick={() => jump(n)}
@@ -356,7 +413,7 @@ function Stage({ project: p, reduced }: { project: Project; reduced: boolean }) 
                       </motion.span>
                     )}
                   </AnimatePresence>
-                </span>
+                </motion.span>
               )
             })}
           </div>
@@ -364,7 +421,12 @@ function Stage({ project: p, reduced }: { project: Project; reduced: boolean }) 
       )}
 
       {/* quick actions */}
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <motion.div
+        className="mt-4 flex flex-wrap items-center gap-3"
+        initial={reduced ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.5, duration: 0.4, ease: EASE }}
+      >
         <motion.span className="inline-flex" whileHover={{ x: 4 }} whileTap={{ scale: 0.96 }} transition={spring}>
           <Link to={`/work/${p.slug}`} className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-ink hover:bg-accent-2">
             Read the case study <span className="sr-only">: {p.name}</span>
@@ -378,7 +440,7 @@ function Stage({ project: p, reduced }: { project: Project; reduced: boolean }) 
         >
           Features, stack & links ↓
         </button>
-      </div>
+      </motion.div>
     </motion.div>
   )
 }
