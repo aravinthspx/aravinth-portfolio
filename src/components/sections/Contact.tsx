@@ -1,9 +1,9 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { AnimatePresence, motion, useMotionValue, useSpring } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { WordReveal } from '../fx'
 import { profile, contactForm } from '../../content/profile'
-import { CopyEmail, IconLink, Reveal, GitHubIcon, LinkedInIcon, MailIcon, ExternalIcon } from '../ui'
-import { SMOOTH, spring, useMotionPref } from '../../lib/motion'
+import { CopyEmail, Reveal, GitHubIcon, LinkedInIcon, MailIcon, ExternalIcon } from '../ui'
+import { SMOOTH, spring } from '../../lib/motion'
 import { gmailUrl, mailtoUrl } from '../../lib/email'
 
 type Fields = { name: string; email: string; subject: string; message: string; website: string }
@@ -325,29 +325,36 @@ function LocalTime() {
   )
 }
 
-/** Wraps an icon link so it drifts toward the pointer and springs back. */
-function Magnetic({ children }: { children: React.ReactNode }) {
-  const { reduced } = useMotionPref()
-  const x = useMotionValue(0)
-  const y = useMotionValue(0)
-  const sx = useSpring(x, { stiffness: 220, damping: 15 })
-  const sy = useSpring(y, { stiffness: 220, damping: 15 })
+/** Big link tiles for email, LinkedIn and GitHub: a fill wipes up on hover and the arrow turns. */
+function SocialTiles() {
+  const handle = (url: string) => url.replace(/\/+$/, '').split('/').pop() ?? ''
+  const tiles = [
+    { label: 'Email', sub: 'Opens Gmail', href: gmailUrl(), icon: <MailIcon className="size-5" /> },
+    { label: 'LinkedIn', sub: handle(profile.links.linkedin), href: profile.links.linkedin, icon: <LinkedInIcon /> },
+    { label: 'GitHub', sub: `@${handle(profile.links.github)}`, href: profile.links.github, icon: <GitHubIcon /> },
+  ]
   return (
-    <motion.div
-      style={reduced ? undefined : { x: sx, y: sy }}
-      onPointerMove={(e) => {
-        if (reduced || e.pointerType === 'touch') return
-        const r = e.currentTarget.getBoundingClientRect()
-        x.set((e.clientX - r.left - r.width / 2) * 0.4)
-        y.set((e.clientY - r.top - r.height / 2) * 0.4)
-      }}
-      onPointerLeave={() => {
-        x.set(0)
-        y.set(0)
-      }}
-    >
-      {children}
-    </motion.div>
+    <ul className="mt-8 grid max-w-md gap-2.5">
+      {tiles.map((t, i) => (
+        <motion.li key={t.label} initial={{ opacity: 0, x: -16 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: 0.1 + i * 0.08, duration: 0.6, ease: SMOOTH }}>
+          <a
+            href={t.href}
+            target="_blank"
+            rel="noreferrer"
+            className="spot group relative flex items-center gap-4 overflow-hidden rounded-2xl border border-line bg-ink-2 px-5 py-4 text-cream transition-colors duration-500 hover:border-cream hover:text-ink"
+          >
+            <span className="absolute inset-0 origin-bottom scale-y-0 bg-cream transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-100 group-focus-visible:scale-y-100" aria-hidden="true" />
+            <span className="relative grid size-10 shrink-0 place-items-center rounded-xl border border-current/20">{t.icon}</span>
+            <span className="relative min-w-0 flex-1">
+              <span className="block font-display text-lg font-semibold leading-tight">{t.label}</span>
+              <span className="block truncate text-sm opacity-60">{t.sub}</span>
+            </span>
+            <span className="relative transition-transform duration-500 group-hover:-rotate-45" aria-hidden="true">→</span>
+            <span className="sr-only">(opens in new tab)</span>
+          </a>
+        </motion.li>
+      ))}
+    </ul>
   )
 }
 
@@ -394,23 +401,7 @@ export function ContactSection() {
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <CopyEmail />
             </div>
-            <div className="mt-6 flex items-center gap-3">
-              <Magnetic>
-                <IconLink href={gmailUrl()} label="Email me in Gmail (opens in new tab)">
-                  <MailIcon />
-                </IconLink>
-              </Magnetic>
-              <Magnetic>
-                <IconLink href={profile.links.linkedin} label="LinkedIn profile (opens in new tab)">
-                  <LinkedInIcon />
-                </IconLink>
-              </Magnetic>
-              <Magnetic>
-                <IconLink href={profile.links.github} label="GitHub profile (opens in new tab)">
-                  <GitHubIcon />
-                </IconLink>
-              </Magnetic>
-            </div>
+            <SocialTiles />
             <div className="mt-8 max-w-md">
               <ResumeCard />
             </div>

@@ -449,3 +449,31 @@ h2.font-display {
 :root:not([data-theme='dark']) .night-only {
   display: none;
 }
+
+/*
+ * Cursor spotlight on card borders: add `spot` to a card and its edge lights up where the
+ * pointer is (CursorFollower writes --mx/--my on the hovered card). Desktop pointers only.
+ */
+.spot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(240px circle at var(--mx, -999px) var(--my, -999px), var(--color-cream), transparent 65%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.spot:hover::after {
+  opacity: 0.75;
+}
+@media (hover: none) {
+  .spot::after {
+    display: none;
+  }
+}

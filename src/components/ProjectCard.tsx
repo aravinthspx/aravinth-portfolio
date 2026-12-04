@@ -52,7 +52,7 @@ export function ProjectCard({ project, index }: { project: Project; index: numbe
         style={{ rotateX: srx, rotateY: sry, transformStyle: 'preserve-3d' }}
         whileHover={reduced ? undefined : { y: -6 }}
         transition={spring}
-        className={`group panel relative flex h-full flex-col overflow-hidden rounded-[1.75rem] ${green ? 'hover:border-leaf/50' : 'hover:border-accent/50'} transition-colors`}
+        className={`spot group panel relative flex h-full flex-col overflow-hidden rounded-[1.75rem] ${green ? 'hover:border-leaf/50' : 'hover:border-accent/50'} transition-colors`}
       >
         {tiltOn && <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ background: glare }} />}
 

@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Reveal } from './ui'
-import { SMOOTH } from '../lib/motion'
+import { SMOOTH, useMotionPref } from '../lib/motion'
 
 /** Title words rise one after another from behind a mask and come into focus. */
 export function BounceWords({ text, delay = 0.08 }: { text: string; delay?: number }) {
+  const { reduced } = useMotionPref()
   const words = text.split(' ')
+  if (reduced) return <>{text}</>
   return (
     <motion.span
       className="inline"
@@ -59,7 +61,7 @@ export function Heading(props: { pill: string; title: ReactNode; id: string; chi
   return (
     <Reveal className="mb-12 grid gap-4 border-b border-line pb-8 md:mb-16 md:grid-cols-[1fr_minmax(0,26rem)] md:items-end md:gap-12">
       <h2 id={id} className="font-display text-[clamp(2.5rem,6vw,4.5rem)] leading-[1] text-cream">
-        {title}
+        {typeof title === 'string' ? <BounceWords text={title} /> : title}
       </h2>
       {children && <div className="max-w-[60ch] text-base leading-relaxed text-cream-2 md:pb-2 md:text-lg">{children}</div>}
     </Reveal>

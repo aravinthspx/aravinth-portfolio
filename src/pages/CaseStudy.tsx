@@ -63,6 +63,7 @@ export default function CaseStudy() {
   const sections = baseSections.filter(([id]) => id !== 'architecture' || p.architecture)
   const num = (id: string) => sections.findIndex(([s]) => s === id) + 1
   const next = projects[(projects.indexOf(p) + 1) % projects.length]
+  const prev = projects[(projects.indexOf(p) - 1 + projects.length) % projects.length]
   const green = p.accent === 'green'
   const o = p.overview
   const facts: [string, string | null][] = [
@@ -346,17 +347,36 @@ export default function CaseStudy() {
         </div>
       </div>
 
-      <section aria-label="Next project" className="mt-12 border-t border-line">
-        <Link to={`/work/${next.slug}`} className="group container-x flex flex-col gap-4 py-16 md:flex-row md:items-end md:justify-between md:py-24">
-          <span>
-            <span className="eyebrow">Next case study</span>
-            <span className="mt-4 block font-display text-4xl font-bold tracking-tight transition-colors group-hover:text-accent-2 md:text-5xl">{next.name}</span>
-            <span className="mt-2 block text-cream-2">{next.caseTitle}</span>
-          </span>
-          <span className="grid size-16 shrink-0 place-items-center rounded-full border border-line transition-all group-hover:translate-x-2 group-hover:border-accent-2 group-hover:bg-accent group-hover:text-ink">
-            <ArrowIcon className="size-6" />
-          </span>
-        </Link>
+      <section aria-label="More case studies" className="mt-12 border-t border-line">
+        <div className="container-x grid gap-4 py-16 md:grid-cols-2 md:py-24">
+          {([['Previous', prev], ['Next', next]] as const).map(([dir, q]) => {
+            const thumb = q.screens.find((x) => x.image)?.image
+            const isNext = dir === 'Next'
+            return (
+              <Link
+                key={dir}
+                to={`/work/${q.slug}`}
+                className={`spot group relative flex min-h-56 flex-col justify-end overflow-hidden rounded-3xl border border-line bg-ink-2 p-6 md:p-8 ${isNext ? 'md:items-end md:text-right' : ''}`}
+              >
+                {thumb && (
+                  <img
+                    src={thumb.small ?? thumb.src}
+                    alt=""
+                    loading="lazy"
+                    className="pointer-events-none absolute inset-0 size-full scale-110 object-cover object-top opacity-0 blur-sm transition-all duration-700 group-hover:scale-100 group-hover:opacity-25 group-hover:blur-none"
+                  />
+                )}
+                <span className="relative flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-muted">
+                  {!isNext && <ArrowIcon className="size-4 rotate-180 transition-transform group-hover:-translate-x-1" />}
+                  {dir} case study
+                  {isNext && <ArrowIcon className="size-4 transition-transform group-hover:translate-x-1" />}
+                </span>
+                <span className="relative mt-3 block font-display text-3xl font-bold tracking-tight transition-colors group-hover:text-accent-2 md:text-4xl">{q.name}</span>
+                <span className="relative mt-1 block text-cream-2">{q.caseTitle}</span>
+              </Link>
+            )
+          })}
+        </div>
         <div className="container-x pb-16">
           <ButtonLink to="/#contact" variant="ghost">Get in touch</ButtonLink>
         </div>

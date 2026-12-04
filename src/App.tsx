@@ -3,6 +3,8 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react'
 import { Nav } from './components/Nav'
 import { Footer } from './components/Footer'
+import { BackToTop } from './components/BackToTop'
+import { CursorFollower } from './components/CursorFollower'
 import { PageBackground } from './components/PageBackground'
 import { IntroGate, shouldShowIntro } from './components/IntroGate'
 import { CommandPaletteProvider } from './components/CommandPalette'
@@ -148,6 +150,8 @@ export default function App() {
             </Suspense>
           </main>
           <Footer />
+          <BackToTop />
+          <CursorFollower />
         </>
       )}
       <div className="grain" aria-hidden="true" />

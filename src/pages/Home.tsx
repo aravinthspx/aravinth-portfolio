@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { motion } from 'motion/react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { motion, useMotionValue, useScroll, useSpring, useTransform, type MotionValue } from 'motion/react'
 import { SMOOTH, useMotionPref } from '../lib/motion'
 import { profile, facts } from '../content/profile'
 import { FocusCards } from '../components/FocusCards'
@@ -18,9 +18,26 @@ import { EducationSection, ExperienceSection, AchievementsSection, BlogSection }
 import { ButtonLink, IconLink, GitHubIcon, LinkedInIcon } from '../components/ui'
 
 /** One letter of the name: hops on hover, and can be dragged and flung — it springs home. */
-function NameLetter({ ch }: { ch: string }) {
+function NameLetter({ ch, mx }: { ch: string; mx: MotionValue<number> }) {
   const { reduced } = useMotionPref()
   const [hops, setHops] = useState(0)
+  // lift towards the cursor: letters near it rise and brighten, falling off with distance
+  const ref = useRef<HTMLSpanElement>(null)
+  const centre = useRef(0)
+  useLayoutEffect(() => {
+    const measure = () => {
+      const r = ref.current?.getBoundingClientRect()
+      if (r) centre.current = r.left + r.width / 2
+    }
+    measure()
+    document.fonts?.ready.then(measure) // the display font can shift the letters once it loads
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
+  const near = useTransform(mx, (x) => Math.max(0, 1 - Math.abs(x - centre.current) / 170))
+  const lift = useSpring(useTransform(near, (n) => `${-n * 14}%`), { stiffness: 260, damping: 20 })
+  // while the cursor is over the name, the letters away from it dim a little
+  const fade = useTransform(mx, (x) => (x < -9000 ? 1 : 0.5 + Math.max(0, 1 - Math.abs(x - centre.current) / 170) * 0.5))
   return (
     <motion.span
       className="inline-block cursor-grab active:cursor-grabbing"
@@ -35,8 +52,10 @@ function NameLetter({ ch }: { ch: string }) {
       whileDrag={{ scale: 1.12, rotate: -6 }}
       onHoverStart={() => !reduced && setHops((h) => h + 1)}
     >
-      <motion.span key={hops} className="inline-block" initial={false} animate={hops ? { y: [0, '-14%', 0] } : undefined} transition={{ duration: 0.5, ease: SMOOTH }}>
-        {ch === ' ' ? ' ' : ch}
+      <motion.span ref={ref} className="inline-block" style={reduced ? undefined : { y: lift, opacity: fade }}>
+        <motion.span key={hops} className="inline-block" initial={false} animate={hops ? { y: [0, '-14%', 0] } : undefined} transition={{ duration: 0.5, ease: SMOOTH }}>
+          {ch === ' ' ? ' ' : ch}
+        </motion.span>
       </motion.span>
     </motion.span>
   )
@@ -94,7 +113,36 @@ function FieldRows() {
 const ease = SMOOTH
 const rise = (delay: number) => ({ initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay, ease } })
 
+/** "Scroll" cue at the foot of the hero: a mouse outline whose wheel rolls, gone once you scroll. */
+function ScrollCue() {
+  const { reduced } = useMotionPref()
+  const { scrollY } = useScroll()
+  const fade = useTransform(scrollY, [0, 120], [1, 0])
+  return (
+    <motion.div className="absolute bottom-6 left-1/2 z-[2] hidden -translate-x-1/2 md:block" style={{ opacity: fade }}>
+      <motion.a
+        href="#doors"
+        className="flex flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.3em] text-muted transition-colors hover:text-cream"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 1.4, duration: 0.8, ease }}
+        aria-label="Scroll to the next section"
+      >
+        <span className="relative flex h-9 w-[22px] justify-center rounded-full border border-current pt-1.5" aria-hidden="true">
+          <motion.span
+            className="block h-2 w-[3px] rounded-full bg-current"
+            animate={reduced ? undefined : { y: [0, 10, 0], opacity: [1, 0, 1] }}
+            transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+          />
+        </span>
+        Scroll
+      </motion.a>
+    </motion.div>
+  )
+}
+
 function Hero() {
+  const mx = useMotionValue(-9999)
   return (
     <section id="home" aria-labelledby="hero-title" className="relative flex min-h-[100svh] flex-col overflow-hidden pt-28 md:pt-32">
       <div className="container-x relative z-[1] grid flex-1 items-start gap-14 pb-[30vh] lg:grid-cols-[1.1fr_1fr] lg:gap-16">
@@ -104,13 +152,15 @@ function Hero() {
             id="hero-title"
             className="font-display text-[clamp(3.25rem,9vw,6.75rem)] font-normal leading-[0.92] tracking-[-0.035em] text-cream"
             aria-label={profile.name}
+            onPointerMove={(e) => e.pointerType !== 'touch' && mx.set(e.clientX)}
+            onPointerLeave={() => mx.set(-9999)}
             initial="hidden"
             animate="show"
             transition={{ staggerChildren: 0.04, delayChildren: 0.2 }}
           >
             {profile.name.split('').map((ch, i) => (
               <span key={i} className="inline-block overflow-hidden pb-[0.06em] align-bottom" aria-hidden="true">
-                <NameLetter ch={ch} />
+                <NameLetter ch={ch} mx={mx} />
               </span>
             ))}
           </motion.h1>
@@ -167,6 +217,7 @@ function Hero() {
       </div>
 
       <FieldRows />
+      <ScrollCue />
       {/* the field fades into the night before the next section */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-ink" aria-hidden="true" />
     </section>

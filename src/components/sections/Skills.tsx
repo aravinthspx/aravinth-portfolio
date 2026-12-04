@@ -72,7 +72,7 @@ function SkillCard({ group, index }: { group: SkillGroup; index: number }) {
           ref={ref}
           onMouseEnter={() => setHover(true)}
           onMouseLeave={() => setHover(false)}
-          className="panel group relative flex h-full flex-col overflow-hidden rounded-3xl p-6 transition-colors hover:border-cream/30"
+          className="spot panel group relative flex h-full flex-col overflow-hidden rounded-3xl p-6 transition-colors hover:border-cream/30"
         >
           {/* big outlined index number */}
           <span className="pointer-events-none absolute -right-2 -top-6 select-none font-display text-[7.5rem] font-bold leading-none text-transparent transition-transform duration-700 [-webkit-text-stroke:1px_color-mix(in_srgb,var(--color-cream)_8%,transparent)] group-hover:-translate-x-2 group-hover:translate-y-2" aria-hidden="true">
