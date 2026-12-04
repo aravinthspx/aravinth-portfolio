@@ -253,6 +253,22 @@
 .match-flicker {
   animation: match-flicker 0.9s ease-in-out infinite;
 }
+@keyframes match-flicker-fast {
+  0%, 100% { transform: scale(1, 1); }
+  30% { transform: scale(0.9, 1.12) skewX(-3deg); }
+  60% { transform: scale(1.06, 0.92) skewX(2deg); }
+}
+.match-flicker-fast {
+  animation: match-flicker-fast 0.55s ease-in-out infinite;
+}
+@keyframes match-ember {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(var(--ex, 0px), -10px); opacity: 0; }
+}
+.match-ember {
+  animation: match-ember 1.35s ease-out infinite;
+}
 @keyframes match-glow {
   0%, 100% { opacity: 1; }
   40% { opacity: 0.75; }
@@ -263,6 +279,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .match-flicker,
+  .match-flicker-fast,
+  .match-ember,
   .match-glow {
     animation: none;
   }
