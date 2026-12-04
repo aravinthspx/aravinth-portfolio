@@ -6,23 +6,25 @@ import { useMotionPref } from '../lib/motion'
 
 let switching = false // a reveal is still running: ignore further clicks until it ends
 
-const BURN_MS = 1150
-const BURN_POINTS = 240
-const BURN_FRAMES = 36
+const BURN_MS = 1500
+const BURN_POINTS = 160
+const BURN_FRAMES = 60
 
 /** The fire front at progress p (0–1): a ragged ring of flame tongues, licking higher on the upper side. */
 function burnFront(cx: number, cy: number, R: number, p: number, grow = 0): [number, number][] {
   const s = p * (BURN_MS / 1000)
-  const base = (R + 110) * (1 - Math.pow(1 - p, 2.1))
+  // gentle start, steady spread, soft finish
+  const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2
+  const base = (R + 110) * (0.35 * (1 - Math.pow(1 - p, 2)) + 0.65 * e)
   const A = Math.min(120, 0.26 * base + 6)
   const pts: [number, number][] = []
   // pointed tongues: peaks of sin^4 at a few frequencies, each flickering at its own speed
-  const tongue = (a: number, k: number, v: number, ph: number) => Math.pow(0.5 + 0.5 * Math.sin(k * a + v * s + ph), 4)
+  const tongue = (a: number, k: number, v: number, ph: number) => Math.pow(0.5 + 0.5 * Math.sin(k * a + v * s + ph), 3)
   for (let i = 0; i < BURN_POINTS; i++) {
     const a = (i / BURN_POINTS) * Math.PI * 2
-    const flick = 0.75 + 0.25 * Math.sin(5 * a - 23 * s)
-    const n = (0.55 * tongue(a, 23, 9, 0) + 0.35 * tongue(a, 41, -14, 1.7) + 0.25 * tongue(a, 67, 19, 4.1)) * flick - 0.25 + 0.12 * Math.sin(4 * a + 3 * s)
-    const up = Math.max(0, -Math.sin(a)) * 0.5 * tongue(a, 17, 12, 2.4)
+    const flick = 0.8 + 0.2 * Math.sin(5 * a - 7 * s)
+    const n = (0.55 * tongue(a, 14, 4, 0) + 0.35 * tongue(a, 25, -6, 1.7) + 0.25 * tongue(a, 39, 8, 4.1)) * flick - 0.25 + 0.12 * Math.sin(4 * a + 2 * s)
+    const up = Math.max(0, -Math.sin(a)) * 0.5 * tongue(a, 11, 5, 2.4)
     const r = Math.max(0, base + A * (n + up) + grow)
     pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r])
   }
@@ -32,7 +34,7 @@ function burnFront(cx: number, cy: number, R: number, p: number, grow = 0): [num
 /** The flame drawn along the burn front, plus embers, live on top of the reveal. */
 function burnLayer(cx: number, cy: number, R: number) {
   const c = document.createElement('canvas')
-  const dpr = Math.min(2, devicePixelRatio || 1)
+  const dpr = Math.min(1.25, devicePixelRatio || 1) // soft glow needs no retina pixels; keeps frames cheap
   c.width = innerWidth * dpr
   c.height = innerHeight * dpr
   c.setAttribute('aria-hidden', 'true')
@@ -41,8 +43,15 @@ function burnLayer(cx: number, cy: number, R: number) {
   g.scale(dpr, dpr)
   const embers: { x: number; y: number; vx: number; vy: number; life: number; r: number }[] = []
   const trace = (pts: [number, number][]) => {
+    // smooth curve through the midpoints, so the edge reads as fire, not a polyline
     g.beginPath()
-    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))
+    const n = pts.length
+    g.moveTo((pts[n - 1][0] + pts[0][0]) / 2, (pts[n - 1][1] + pts[0][1]) / 2)
+    for (let i = 0; i < n; i++) {
+      const [x, y] = pts[i]
+      const [nx, ny] = pts[(i + 1) % n]
+      g.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2)
+    }
     g.closePath()
   }
   let last = 0
@@ -50,15 +59,16 @@ function burnLayer(cx: number, cy: number, R: number) {
     const dt = Math.min(0.05, (p - last) * (BURN_MS / 1000))
     last = p
     g.clearRect(0, 0, innerWidth, innerHeight)
-    const fade = p < 0.85 ? 1 : (1 - p) / 0.15
+    const fade = p < 0.8 ? 1 : Math.pow((1 - p) / 0.2, 1.5)
     g.globalAlpha = fade
     // scorch: the paper browns just ahead of the flames
     trace(burnFront(cx, cy, R, p, 18))
     g.lineJoin = 'round'
-    g.shadowColor = 'rgba(60,25,0,0.6)'
-    g.shadowBlur = 30
-    g.strokeStyle = 'rgba(70,30,5,0.35)'
-    g.lineWidth = 34
+    g.strokeStyle = 'rgba(70,30,5,0.12)'
+    g.lineWidth = 60
+    g.stroke()
+    g.strokeStyle = 'rgba(70,30,5,0.2)'
+    g.lineWidth = 30
     g.stroke()
     // the flame front: wide orange glow, hot yellow body, white-hot edge
     const front = burnFront(cx, cy, R, p)
@@ -67,30 +77,30 @@ function burnLayer(cx: number, cy: number, R: number) {
     g.strokeStyle = 'rgba(255,90,0,0.18)'
     g.lineWidth = 56
     g.stroke()
-    g.shadowColor = '#ff6a00'
-    g.shadowBlur = 40
-    g.strokeStyle = 'rgba(255,110,10,0.55)'
-    g.lineWidth = 22
+    g.strokeStyle = 'rgba(255,100,10,0.3)'
+    g.lineWidth = 34
     g.stroke()
-    g.shadowColor = '#ffb000'
-    g.shadowBlur = 18
-    g.strokeStyle = 'rgba(255,190,60,0.9)'
-    g.lineWidth = 8
+    g.shadowColor = '#ff7a00'
+    g.shadowBlur = 24
+    g.strokeStyle = 'rgba(255,120,15,0.6)'
+    g.lineWidth = 16
     g.stroke()
-    g.shadowBlur = 6
-    g.shadowColor = '#fff'
+    g.shadowBlur = 0
+    g.strokeStyle = 'rgba(255,195,70,0.95)'
+    g.lineWidth = 7
+    g.stroke()
     g.strokeStyle = '#fff6dc'
     g.lineWidth = 2.5
     g.stroke()
     // embers thrown up off the front
     if (p < 0.8) {
-      for (let k = 0; k < 7; k++) {
+      for (let k = 0; k < 4; k++) {
         const [x, y] = front[(Math.random() * front.length) | 0]
         embers.push({ x, y, vx: (Math.random() - 0.5) * 60, vy: -60 - Math.random() * 140, life: 0.5 + Math.random() * 0.5, r: 0.8 + Math.random() * 1.8 })
       }
     }
     g.shadowColor = '#ffa020'
-    g.shadowBlur = 8
+    g.shadowBlur = 0 // per-ember blur is costly; the small bright dots read fine
     for (let k = embers.length - 1; k >= 0; k--) {
       const m = embers[k]
       m.life -= dt
