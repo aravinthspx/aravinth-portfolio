@@ -243,6 +243,12 @@
   animation: none;
   mix-blend-mode: normal;
 }
+/* the flame front drawn over the theme burn: no cross-fade, it is live */
+::view-transition-group(burn),
+::view-transition-old(burn),
+::view-transition-new(burn) {
+  animation: none;
+}
 /* the theme switch's match flame and the light it throws */
 @keyframes match-flicker {
   0%, 100% { transform: scale(1, 1) skewX(0deg); }

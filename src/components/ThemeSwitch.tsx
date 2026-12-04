@@ -6,24 +6,142 @@ import { useMotionPref } from '../lib/motion'
 
 let switching = false // a reveal is still running: ignore further clicks until it ends
 
-/** Switch theme; where supported, the new theme spreads out in a circle from (x, y). */
+const BURN_MS = 1150
+const BURN_POINTS = 240
+const BURN_FRAMES = 36
+
+/** The fire front at progress p (0–1): a ragged ring of flame tongues, licking higher on the upper side. */
+function burnFront(cx: number, cy: number, R: number, p: number, grow = 0): [number, number][] {
+  const s = p * (BURN_MS / 1000)
+  const base = (R + 110) * (1 - Math.pow(1 - p, 2.1))
+  const A = Math.min(120, 0.26 * base + 6)
+  const pts: [number, number][] = []
+  // pointed tongues: peaks of sin^4 at a few frequencies, each flickering at its own speed
+  const tongue = (a: number, k: number, v: number, ph: number) => Math.pow(0.5 + 0.5 * Math.sin(k * a + v * s + ph), 4)
+  for (let i = 0; i < BURN_POINTS; i++) {
+    const a = (i / BURN_POINTS) * Math.PI * 2
+    const flick = 0.75 + 0.25 * Math.sin(5 * a - 23 * s)
+    const n = (0.55 * tongue(a, 23, 9, 0) + 0.35 * tongue(a, 41, -14, 1.7) + 0.25 * tongue(a, 67, 19, 4.1)) * flick - 0.25 + 0.12 * Math.sin(4 * a + 3 * s)
+    const up = Math.max(0, -Math.sin(a)) * 0.5 * tongue(a, 17, 12, 2.4)
+    const r = Math.max(0, base + A * (n + up) + grow)
+    pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r])
+  }
+  return pts
+}
+
+/** The flame drawn along the burn front, plus embers, live on top of the reveal. */
+function burnLayer(cx: number, cy: number, R: number) {
+  const c = document.createElement('canvas')
+  const dpr = Math.min(2, devicePixelRatio || 1)
+  c.width = innerWidth * dpr
+  c.height = innerHeight * dpr
+  c.setAttribute('aria-hidden', 'true')
+  Object.assign(c.style, { position: 'fixed', inset: '0', width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: '9999', viewTransitionName: 'burn' })
+  const g = c.getContext('2d')!
+  g.scale(dpr, dpr)
+  const embers: { x: number; y: number; vx: number; vy: number; life: number; r: number }[] = []
+  const trace = (pts: [number, number][]) => {
+    g.beginPath()
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))
+    g.closePath()
+  }
+  let last = 0
+  const draw = (p: number) => {
+    const dt = Math.min(0.05, (p - last) * (BURN_MS / 1000))
+    last = p
+    g.clearRect(0, 0, innerWidth, innerHeight)
+    const fade = p < 0.85 ? 1 : (1 - p) / 0.15
+    g.globalAlpha = fade
+    // scorch: the paper browns just ahead of the flames
+    trace(burnFront(cx, cy, R, p, 18))
+    g.lineJoin = 'round'
+    g.shadowColor = 'rgba(60,25,0,0.6)'
+    g.shadowBlur = 30
+    g.strokeStyle = 'rgba(70,30,5,0.35)'
+    g.lineWidth = 34
+    g.stroke()
+    // the flame front: wide orange glow, hot yellow body, white-hot edge
+    const front = burnFront(cx, cy, R, p)
+    trace(front)
+    g.shadowBlur = 0
+    g.strokeStyle = 'rgba(255,90,0,0.18)'
+    g.lineWidth = 56
+    g.stroke()
+    g.shadowColor = '#ff6a00'
+    g.shadowBlur = 40
+    g.strokeStyle = 'rgba(255,110,10,0.55)'
+    g.lineWidth = 22
+    g.stroke()
+    g.shadowColor = '#ffb000'
+    g.shadowBlur = 18
+    g.strokeStyle = 'rgba(255,190,60,0.9)'
+    g.lineWidth = 8
+    g.stroke()
+    g.shadowBlur = 6
+    g.shadowColor = '#fff'
+    g.strokeStyle = '#fff6dc'
+    g.lineWidth = 2.5
+    g.stroke()
+    // embers thrown up off the front
+    if (p < 0.8) {
+      for (let k = 0; k < 7; k++) {
+        const [x, y] = front[(Math.random() * front.length) | 0]
+        embers.push({ x, y, vx: (Math.random() - 0.5) * 60, vy: -60 - Math.random() * 140, life: 0.5 + Math.random() * 0.5, r: 0.8 + Math.random() * 1.8 })
+      }
+    }
+    g.shadowColor = '#ffa020'
+    g.shadowBlur = 8
+    for (let k = embers.length - 1; k >= 0; k--) {
+      const m = embers[k]
+      m.life -= dt
+      if (m.life <= 0) {
+        embers.splice(k, 1)
+        continue
+      }
+      m.x += m.vx * dt
+      m.y += m.vy * dt
+      m.vx += (Math.random() - 0.5) * 120 * dt
+      g.globalAlpha = fade * Math.min(1, m.life * 2)
+      g.fillStyle = m.life > 0.4 ? '#fff1c4' : '#ff8a1e'
+      g.beginPath()
+      g.arc(m.x, m.y, m.r, 0, Math.PI * 2)
+      g.fill()
+    }
+    g.globalAlpha = 1
+  }
+  return { el: c, draw }
+}
+
+/** Switch theme; where supported, the new theme burns outward from (x, y) behind a ragged flame front. */
 function switchTheme(next: Theme, set: (t: Theme) => void, x: number, y: number, animate: boolean) {
   if (switching) return
   const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } }
   // hidden tabs hold view transitions until shown, so switch instantly there
   if (!animate || !doc.startViewTransition || document.visibilityState !== 'visible') return set(next)
   switching = true
-  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
-  const t = doc.startViewTransition(() => set(next))
+  const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+  const fire = burnLayer(x, y, R)
+  const t = doc.startViewTransition(() => {
+    set(next)
+    document.body.appendChild(fire.el) // live in the new view, so the flames animate above the reveal
+  })
   t.ready
     .then(() => {
-      document.documentElement.animate(
-        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
-        { duration: 800, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' },
-      )
+      const frames = Array.from({ length: BURN_FRAMES + 1 }, (_, i) => ({
+        clipPath: `polygon(${burnFront(x, y, R, i / BURN_FRAMES).map(([px, py]) => `${px.toFixed(1)}px ${py.toFixed(1)}px`).join(',')})`,
+      }))
+      const anim = document.documentElement.animate(frames, { duration: BURN_MS, easing: 'linear', pseudoElement: '::view-transition-new(root)' })
+      const tick = () => {
+        fire.draw(Math.min(1, Number(anim.currentTime ?? 0) / BURN_MS))
+        if (anim.playState !== 'finished') requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
     })
     .catch(() => {})
-  t.finished.finally(() => (switching = false))
+  t.finished.finally(() => {
+    fire.el.remove()
+    switching = false
+  })
 }
 
 // Geometry, in the 64 × 32 viewBox (drawn 1:1 in px).
