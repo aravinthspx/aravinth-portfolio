@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { motion } from 'motion/react'
 import { useTheme, type Theme } from '../lib/theme'
 import { useMotionPref } from '../lib/motion'
 
@@ -25,200 +25,196 @@ function switchTheme(next: Theme, set: (t: Theme) => void, x: number, y: number,
   t.finished.finally(() => (switching = false))
 }
 
-// Pure black and white, whatever the theme tokens say.
-const BLACK = '#0b0b0b'
-const WHITE = '#f7f7f5'
-const TRAVEL = 28 // knob travel, px (track 60 − padding 8 − knob 24)
-const SPRING = { type: 'spring', stiffness: 420, damping: 30, mass: 0.8 } as const
-
-const STARS = [
-  { x: 9, y: 9, s: 2, d: 0 },
-  { x: 18, y: 19, s: 1.5, d: 0.35 },
-  { x: 25, y: 8, s: 1.2, d: 0.7 },
-  { x: 7, y: 20, s: 1, d: 1.05 },
-  { x: 30, y: 15, s: 1, d: 0.5 },
-]
-const RAYS = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4)
-const CRATERS = [
-  { cx: 9.5, cy: 9, r: 2.2 },
-  { cx: 15, cy: 14.5, r: 1.6 },
-  { cx: 9, cy: 15.5, r: 1.1 },
+// Geometry, in the 64 × 32 viewBox (drawn 1:1 in px).
+const HEAD = { x: 31, y: 16 } // match head at rest
+const PIVOT = '56px 16px' // the end you hold: the match tilts up around it once lit
+const TILT = 8 // degrees
+const IGNITE_MS = 340 // the head leaves the striker and catches here
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+// sparks thrown off the striker, as [angle, distance]
+const SPARKS: [number, number][] = [
+  [-2.6, 9], [-2.1, 11], [-1.7, 8], [-1.2, 10], [-0.6, 7], [2.5, 6], [-2.9, 7],
 ]
 
 /**
- * Day / night switch in the header, in black and white.
- * Light: a white track with drifting clouds and a black sun whose rays turn slowly.
- * Dark: a black track with twinkling stars and a white, cratered moon.
- * The knob squashes as it slides and rolls over; a ring pulses out on each click, and the
- * new theme spreads across the page in a circle from the knob. A real switch for assistive tech.
+ * Light / dark as a match in a black matchbox.
+ * Dark theme: the match lies unlit. Click: it winds back, scrapes across the striker
+ * (sparks fly), catches, tilts up with a flickering flame, and light spreads over the page
+ * from the flame. Click again: the flame goes out, a curl of smoke rises and the dark
+ * spreads from the same spot. Hover nudges the match toward the striker, or feeds the flame.
+ * A real switch for assistive tech; with reduced motion it just swaps state.
  */
 export function ThemeSwitch({ className = '' }: { className?: string }) {
   const { reduced } = useMotionPref()
   const { theme, setTheme } = useTheme()
   const dark = theme === 'dark'
-  const knob = useRef<HTMLSpanElement>(null)
-  const [pulse, setPulse] = useState(0)
+  const [lit, setLit] = useState(!dark) // light theme = match burning
+  const [strikes, setStrikes] = useState(0)
+  const [puffs, setPuffs] = useState(0)
+  const btn = useRef<HTMLButtonElement>(null)
+  const slide = useRef<SVGGElement>(null)
+  const busy = useRef(false)
+  const hatch = `hatch-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`
 
-  const flip = () => {
-    const r = knob.current?.getBoundingClientRect()
-    if (!reduced) setPulse((n) => n + 1)
-    switchTheme(dark ? 'light' : 'dark', setTheme, r ? r.left + r.width / 2 : innerWidth - 60, r ? r.top + r.height / 2 : 40, !reduced)
+  // follow theme changes made elsewhere
+  useEffect(() => setLit(!dark), [dark])
+
+  const flameAt = () => {
+    const r = btn.current?.getBoundingClientRect()
+    if (!r) return { x: innerWidth - 60, y: 40 }
+    return { x: r.left + (HEAD.x / 64) * r.width, y: r.top + ((HEAD.y - 4) / 32) * r.height }
   }
 
-  const mode = dark ? 'dark' : 'light'
-  const t = reduced ? { duration: 0 } : SPRING
+  const flip = () => {
+    if (busy.current || switching) return
+    const next: Theme = dark ? 'light' : 'dark'
+    if (reduced) return setTheme(next)
+    busy.current = true
+    setTimeout(() => (busy.current = false), 1200)
+
+    if (dark) {
+      // strike: wind back, scrape across the striker, return
+      setStrikes((n) => n + 1)
+      slide.current?.animate(
+        [
+          { transform: 'translateX(0)' },
+          { transform: 'translateX(4px)', offset: 0.18 },
+          { transform: 'translateX(-19px)', offset: 0.5 },
+          { transform: 'translateX(-2px)', offset: 0.78 },
+          { transform: 'translateX(0)' },
+        ],
+        { duration: 620, easing: 'ease-in-out' },
+      )
+      setLit(true)
+      setTimeout(() => {
+        const p = flameAt()
+        switchTheme(next, setTheme, p.x, p.y, true)
+      }, IGNITE_MS)
+    } else {
+      // blow out
+      setPuffs((n) => n + 1)
+      setLit(false)
+      const p = flameAt()
+      switchTheme(next, setTheme, p.x, p.y, true)
+    }
+  }
+
+  const tr = (s: string) => (reduced ? 'none' : s)
 
   return (
-    <motion.button
+    <button
+      ref={btn}
       type="button"
       role="switch"
       aria-checked={dark}
       aria-label="Dark theme"
-      title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+      title={dark ? 'Strike a match: light theme' : 'Blow it out: dark theme'}
       onClick={flip}
-      initial={false}
-      animate={mode}
-      whileHover={reduced ? undefined : 'hover'}
-      whileTap={reduced ? undefined : { scale: 0.93 }}
-      className={`group relative inline-flex h-8 w-[60px] shrink-0 cursor-pointer items-center rounded-full p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream ${className}`}
+      className={`group relative inline-flex h-8 w-16 shrink-0 cursor-pointer rounded-full transition-transform duration-200 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream ${className}`}
     >
-      {/* track */}
-      <motion.span
-        aria-hidden="true"
-        className="absolute inset-0 overflow-hidden rounded-full"
-        variants={{
-          light: { backgroundColor: WHITE, boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.12)' },
-          dark: { backgroundColor: BLACK, boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.16)' },
-        }}
-        transition={reduced ? { duration: 0 } : { duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      >
-        {/* stars (night), on the left while the moon sits right */}
-        {STARS.map((s, i) => (
-          <motion.span
-            key={i}
-            className="absolute rounded-full"
-            style={{ left: s.x, top: s.y, width: s.s, height: s.s, background: WHITE }}
-            variants={{
-              light: { opacity: 0, scale: 0, y: 6, transition: { duration: 0.2 } },
-              dark: { opacity: 1, scale: 1, y: 0, transition: reduced ? { duration: 0 } : { delay: 0.12 + i * 0.05, ...SPRING } },
-            }}
-          >
-            {!reduced && dark && (
-              <motion.span
-                className="absolute inset-0 rounded-full"
-                style={{ background: WHITE, boxShadow: `0 0 4px 1px ${WHITE}` }}
-                animate={{ opacity: [0.15, 1, 0.15], scale: [0.7, 1.5, 0.7] }}
-                transition={{ duration: 2.2, delay: s.d, repeat: Infinity, ease: 'easeInOut' }}
+      <svg viewBox="0 0 64 32" width="64" height="32" aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
+        <defs>
+          <pattern id={hatch} width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="3" stroke="#5a5a58" strokeWidth="1.3" />
+          </pattern>
+          <radialGradient id={`${hatch}-glow`}>
+            <stop offset="0" stopColor="#fff" stopOpacity="0.45" />
+            <stop offset="0.45" stopColor="#fff" stopOpacity="0.12" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* the matchbox */}
+        <rect x="0.5" y="0.5" width="63" height="31" rx="15.5" fill="#121212" stroke="rgba(255,255,255,0.14)" />
+        {/* striker strip */}
+        <rect x="6" y="9" width="16" height="14" rx="4" fill="#1c1c1b" />
+        <rect x="6" y="9" width="16" height="14" rx="4" fill={`url(#${hatch})`} opacity="0.9" />
+
+        {/* firelight on the box */}
+        <g style={{ opacity: lit ? 1 : 0, transition: tr(`opacity .5s ${EASE} ${lit ? IGNITE_MS : 0}ms`) }}>
+          <circle cx={HEAD.x} cy={HEAD.y - 5} r="17" fill={`url(#${hatch}-glow)`} className={reduced ? '' : 'match-glow'} />
+        </g>
+
+        {/* the match: tilts up once lit */}
+        <g
+          style={{
+            transformBox: 'view-box',
+            transformOrigin: PIVOT,
+            transform: `rotate(${lit ? TILT : 0}deg)`,
+            transition: tr(`transform .45s ${EASE} ${lit ? IGNITE_MS : 120}ms`),
+          }}
+        >
+          <g ref={slide}>
+            {/* hover: an unlit match leans toward the striker */}
+            <g className={`transition-transform duration-300 ${lit ? '' : 'group-hover:-translate-x-[3px]'}`}>
+              <rect x={HEAD.x} y={HEAD.y - 1.4} width="25" height="2.8" rx="1.2" fill="#d9d6cf" />
+              <ellipse
+                cx={HEAD.x}
+                cy={HEAD.y}
+                rx="4"
+                ry="3.3"
+                style={{ fill: lit ? '#2b2b2a' : '#b8b8b6', transition: tr(`fill .3s ease ${lit ? IGNITE_MS : 900}ms`) }}
               />
-            )}
-          </motion.span>
-        ))}
 
-        {/* clouds (day), on the right while the sun sits left */}
-        {[
-          { x: 33, y: 7, w: 14, d: 0 },
-          { x: 40, y: 17, w: 11, d: 0.6 },
-        ].map((c, i) => (
-          <motion.span
-            key={i}
-            className="absolute"
-            style={{ left: c.x, top: c.y }}
-            variants={{
-              light: { opacity: 1, x: 0, transition: reduced ? { duration: 0 } : { delay: 0.1 + i * 0.08, ...SPRING } },
-              dark: { opacity: 0, x: 14, transition: { duration: 0.2 } },
-            }}
-          >
-            <motion.svg
-              width={c.w}
-              height={c.w * 0.5}
-              viewBox="0 0 20 10"
-              animate={reduced ? undefined : { x: [0, 3, 0] }}
-              transition={{ duration: 4 + i, delay: c.d, repeat: Infinity, ease: 'easeInOut' }}
-            >
-              <path d="M4 10a4 4 0 0 1 .6-7.95A5 5 0 0 1 14 3.2 3.5 3.5 0 1 1 16.5 10Z" fill="rgba(0,0,0,0.13)" />
-            </motion.svg>
-          </motion.span>
-        ))}
-      </motion.span>
-
-      {/* knob: slides, squashes mid-way and rolls over; hover lifts it */}
-      <motion.span
-        ref={knob}
-        aria-hidden="true"
-        className="relative z-[1] grid size-6 place-items-center"
-        variants={{
-          light: { x: 0, rotate: 0, scaleX: reduced ? 1 : [1, 1.3, 1], transition: { ...t, scaleX: { duration: 0.42, times: [0, 0.4, 1] } } },
-          dark: { x: TRAVEL, rotate: 360, scaleX: reduced ? 1 : [1, 1.3, 1], transition: { ...t, scaleX: { duration: 0.42, times: [0, 0.4, 1] } } },
-          hover: { scale: 1.12, transition: { type: 'spring', stiffness: 500, damping: 18 } },
-        }}
-      >
-        {/* soft glow behind the knob */}
-        <motion.span
-          className="absolute -inset-1.5 rounded-full blur-[6px]"
-          variants={{ light: { opacity: 0.25, backgroundColor: 'rgba(0,0,0,0.35)' }, dark: { opacity: 0.55, backgroundColor: 'rgba(255,255,255,0.5)' }, hover: { opacity: 0.8 } }}
-          transition={{ duration: 0.4 }}
-        />
-        <svg viewBox="0 0 24 24" className="relative size-6 overflow-visible">
-          {/* sun rays: grow out in daylight and turn slowly */}
-          <motion.g
-            style={{ originX: '12px', originY: '12px' }}
-            animate={reduced || dark ? { rotate: 0 } : { rotate: 360 }}
-            transition={reduced || dark ? { duration: 0 } : { duration: 14, repeat: Infinity, ease: 'linear' }}
-          >
-            {RAYS.map((a, i) => (
-              <motion.line
-                key={i}
-                x1={12 + Math.cos(a) * 8}
-                y1={12 + Math.sin(a) * 8}
-                x2={12 + Math.cos(a) * 11}
-                y2={12 + Math.sin(a) * 11}
-                stroke={BLACK}
-                strokeWidth={1.8}
-                strokeLinecap="round"
-                variants={{
-                  light: { pathLength: 1, opacity: 1, transition: reduced ? { duration: 0 } : { delay: 0.15 + i * 0.03, duration: 0.3 } },
-                  dark: { pathLength: 0, opacity: 0, transition: { duration: 0.15 } },
+              {/* flame: stays upright against the tilt; hover feeds it */}
+              <g
+                style={{
+                  transformBox: 'view-box',
+                  transformOrigin: `${HEAD.x}px ${HEAD.y - 1}px`,
+                  transform: `rotate(${-TILT}deg) scale(${lit ? 1 : 0})`,
+                  opacity: lit ? 1 : 0,
+                  transition: tr(
+                    lit
+                      ? `transform .4s cubic-bezier(.34,1.56,.64,1) ${IGNITE_MS}ms, opacity .15s linear ${IGNITE_MS}ms`
+                      : 'transform .2s ease-in, opacity .2s ease-in',
+                  ),
                 }}
-              />
-            ))}
-          </motion.g>
-          {/* body: a small black sun that swells into a full white moon */}
-          <motion.circle
-            cx={12}
-            cy={12}
-            variants={{ light: { r: 5.5, fill: BLACK }, dark: { r: 11, fill: WHITE } }}
-            transition={reduced ? { duration: 0 } : { duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          />
-          {/* moon craters */}
-          {CRATERS.map((c, i) => (
+              >
+                <g
+                  className="transition-[scale] duration-300 group-hover:scale-[1.18]"
+                  style={{ transformBox: 'view-box', transformOrigin: `${HEAD.x}px ${HEAD.y - 1}px` }}
+                >
+                  <g
+                    className={reduced ? '' : 'match-flicker'}
+                    style={{ transformBox: 'view-box', transformOrigin: `${HEAD.x}px ${HEAD.y - 1}px`, filter: 'drop-shadow(0 0 3px rgba(255,255,255,0.75))' }}
+                  >
+                    <path d="M31 1.5C34.6 6 36.1 9.6 35.1 12.6A4.2 4.2 0 0 1 26.9 12.6C25.9 9.6 27.4 6 31 1.5Z" fill="#cfcfcd" />
+                    <path d="M31 6.8C32.9 9.4 33.5 11.2 33.1 12.9A2.1 2.1 0 0 1 28.9 12.9C28.5 11.2 29.1 9.4 31 6.8Z" fill="#fff" />
+                  </g>
+                </g>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        {/* sparks off the striker */}
+        {!reduced &&
+          strikes > 0 &&
+          SPARKS.map(([a, d], i) => (
             <motion.circle
-              key={i}
-              cx={c.cx}
-              cy={c.cy}
-              fill="rgba(0,0,0,0.16)"
-              variants={{
-                light: { r: 0, transition: { duration: 0.12 } },
-                dark: { r: c.r, transition: reduced ? { duration: 0 } : { delay: 0.22 + i * 0.06, type: 'spring', stiffness: 500, damping: 16 } },
-              }}
+              key={`${strikes}-${i}`}
+              fill="#fff"
+              initial={{ cx: 14, cy: 16, r: 1, opacity: 0 }}
+              animate={{ cx: 14 + Math.cos(a) * d, cy: 16 + Math.sin(a) * d, r: 0.3, opacity: [1, 0] }}
+              transition={{ duration: 0.45, delay: 0.24 + i * 0.012, ease: 'easeOut' }}
             />
           ))}
-        </svg>
 
-        {/* a ring that pulses out on each click */}
-        <AnimatePresence>
-          {pulse > 0 && (
-            <motion.span
-              key={pulse}
-              className="pointer-events-none absolute inset-0 rounded-full"
-              style={{ boxShadow: `0 0 0 1.5px ${dark ? WHITE : BLACK}` }}
-              initial={{ scale: 1, opacity: 0.9 }}
-              animate={{ scale: 2.6, opacity: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            />
-          )}
-        </AnimatePresence>
-      </motion.span>
-    </motion.button>
+        {/* smoke after blowing out */}
+        {!reduced && puffs > 0 && (
+          <motion.path
+            key={puffs}
+            d="M31.5 10.5c-3-2.6 3-4.6 0-7.6s3-4.8 0-8.4"
+            fill="none"
+            stroke="#a3a3a1"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+            initial={{ pathLength: 0, opacity: 0.85, y: 0 }}
+            animate={{ pathLength: 1, opacity: 0, y: -5 }}
+            transition={{ duration: 1.2, ease: 'easeOut' }}
+          />
+        )}
+      </svg>
+    </button>
   )
 }

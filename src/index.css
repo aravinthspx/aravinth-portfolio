@@ -243,6 +243,30 @@
   animation: none;
   mix-blend-mode: normal;
 }
+/* the theme switch's match flame and the light it throws */
+@keyframes match-flicker {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  20% { transform: scale(0.94, 1.08) skewX(3deg); }
+  45% { transform: scale(1.04, 0.95) skewX(-2deg); }
+  70% { transform: scale(0.97, 1.1) skewX(2.5deg); }
+}
+.match-flicker {
+  animation: match-flicker 0.9s ease-in-out infinite;
+}
+@keyframes match-glow {
+  0%, 100% { opacity: 1; }
+  40% { opacity: 0.75; }
+  70% { opacity: 0.92; }
+}
+.match-glow {
+  animation: match-glow 1.3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .match-flicker,
+  .match-glow {
+    animation: none;
+  }
+}
 
 /* background colour fields wandering slowly around the page */
 @keyframes bg-drift {
