@@ -4,7 +4,7 @@ import { scrollToTarget } from '../lib/scroll'
 import { spring, useMotionPref } from '../lib/motion'
 
 /**
- * Floating "back to top" button. It appears once you're a screen down, and a ring around it
+ * Floating "back to top" button. It appears once you're a screen down and scrolling back up (or at the end), and a ring around it
  * fills with how far through the page you are.
  */
 export function BackToTop() {
@@ -12,7 +12,14 @@ export function BackToTop() {
   const { scrollY, scrollYProgress } = useScroll()
   const ring = useSpring(scrollYProgress, { stiffness: 140, damping: 26 })
   const [show, setShow] = useState(false)
-  useMotionValueEvent(scrollY, 'change', (y) => setShow(y > window.innerHeight * 0.9))
+  // only while heading back up (or at the very end), so it never sits over content you're reading
+  useMotionValueEvent(scrollY, 'change', (y) => {
+    const prev = scrollY.getPrevious() ?? y
+    const atEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 40
+    if (y < window.innerHeight * 0.9) setShow(false)
+    else if (atEnd || y < prev - 4) setShow(true)
+    else if (y > prev + 4) setShow(false)
+  })
 
   return (
     <AnimatePresence>
@@ -20,7 +27,7 @@ export function BackToTop() {
         <motion.button
           type="button"
           onClick={() => scrollToTarget(0)}
-          className="group fixed bottom-5 right-5 z-[55] grid size-12 cursor-pointer place-items-center rounded-full bg-ink-2/80 text-cream shadow-[0_12px_30px_-12px_rgba(0,0,0,0.6)] ring-1 ring-line backdrop-blur-md md:bottom-8 md:right-8"
+          className="group fixed bottom-4 right-4 z-[55] grid size-11 sm:bottom-5 sm:right-5 sm:size-12 cursor-pointer place-items-center rounded-full bg-ink-2/80 text-cream shadow-[0_12px_30px_-12px_rgba(0,0,0,0.6)] ring-1 ring-line backdrop-blur-md md:bottom-8 md:right-8"
           initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.6, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.6, y: 20 }}

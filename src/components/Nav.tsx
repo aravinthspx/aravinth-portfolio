@@ -187,7 +187,12 @@ export function Nav() {
 
           <div className="hidden items-center gap-2 md:flex">
             {!open && <PaletteButton />}
-            {!open && <MotionToggle className="xl:hidden 2xl:inline-flex" />}
+            {/* below 2xl the menu or palette carries the motion switch; keeps the bar calm */}
+            {!open && (
+              <span className="hidden 2xl:contents">
+                <MotionToggle />
+              </span>
+            )}
             <motion.span className="inline-flex" whileHover={{ y: -2, scale: 1.03 }} whileTap={{ scale: 0.96 }} transition={spring}>
               <Link
                 to={{ pathname: '/', hash: '#contact' }}

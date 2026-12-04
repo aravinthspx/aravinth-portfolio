@@ -19,9 +19,9 @@ export type SectionId =
 
 const all: { id: SectionId; label: string; visible: boolean }[] = [
   { id: 'home', label: 'Home', visible: true },
+  { id: 'projects', label: 'Projects', visible: projects.length > 0 },
   { id: 'about', label: 'About', visible: true },
   { id: 'skills', label: 'Skills', visible: true },
-  { id: 'projects', label: 'Projects', visible: projects.length > 0 },
   { id: 'hackathons', label: 'Hackathons', visible: true },
   { id: 'certificates', label: 'Certificates', visible: certificates.length > 0 },
   { id: 'experience', label: 'Experience', visible: experience.length > 0 },

@@ -150,29 +150,6 @@ function SkillCard({ group, index }: { group: SkillGroup; index: number }) {
   )
 }
 
-/** Two rows of every skill drifting in opposite directions; hovering pauses them. */
-function SkillMarquee() {
-  const { reduced } = useMotionPref()
-  const all = skillGroups.flatMap((g) => g.skills.map((s) => s.name))
-  const half = Math.ceil(all.length / 2)
-  const rows = [all.slice(0, half), all.slice(half)]
-  if (reduced) return null
-  return (
-    <div className="group/mq relative -mx-4 mb-10 space-y-3 overflow-hidden py-1 [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)]" aria-hidden="true">
-      {rows.map((row, r) => (
-        <div key={r} className="flex w-max gap-3 group-hover/mq:[animation-play-state:paused]" style={{ animation: `marquee ${38 + r * 8}s linear infinite ${r ? 'reverse' : ''}` }}>
-          {[...row, ...row].map((name, i) => (
-            <span key={i} className="flex items-center gap-3 whitespace-nowrap font-display text-2xl font-bold text-cream/80 sm:text-3xl">
-              {name}
-              <span className="text-base text-muted">✦</span>
-            </span>
-          ))}
-        </div>
-      ))}
-    </div>
-  )
-}
-
 /** Wraps the part of `text` that matches `q` in a highlight. */
 function Mark({ text, q }: { text: string; q: string }) {
   const i = q ? text.toLowerCase().indexOf(q) : -1
@@ -368,7 +345,6 @@ export function SkillsSection() {
             ))}
           </div>
         </div>
-        <SkillMarquee />
         {view === 'cards' ? (
           <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {skillGroups.map((g, i) => (

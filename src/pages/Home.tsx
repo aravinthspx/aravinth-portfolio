@@ -121,7 +121,7 @@ function ScrollCue() {
   return (
     <motion.div className="absolute bottom-6 left-1/2 z-[2] hidden -translate-x-1/2 md:block" style={{ opacity: fade }}>
       <motion.a
-        href="#doors"
+        href="#projects"
         className="flex flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.3em] text-muted transition-colors hover:text-cream"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -254,11 +254,12 @@ export default function Home() {
   return (
     <>
       <Hero />
+      {/* the work first: it is what most visitors came for */}
+      <ProjectsSection />
       <DoorsSection />
       <AboutSection />
       <Focus />
       <SkillsSection />
-      <ProjectsSection />
       <HackathonsSection />
       <CertificatesSection />
       <JourneySection />

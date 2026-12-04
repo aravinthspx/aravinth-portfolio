@@ -7,13 +7,13 @@ const KEY = 'aravinth-intro-seen'
 const SOFT = [0.22, 1, 0.36, 1] as const
 
 /** Timeline, in ms from mount. */
-const GATHER_AT = 900 // particles start flying to the name (staggered left to right)
-const GATHER_MS = 1700 // flight time per particle
-const DETAILS_AT = 3300 // role / studies / building fade in
-const SOLID_AT = 4900 // the dotted name melts into solid letters
-const SOLID_MS = 1100
-const REEL_MS = 6400 // then the camera flies through the "M"
-const ZOOM_MS = 2000
+const GATHER_AT = 400 // particles start flying to the name (staggered left to right)
+const GATHER_MS = 1100 // flight time per particle
+const DETAILS_AT = 1800 // role / studies / building fade in
+const SOLID_AT = 2700 // the dotted name melts into solid letters
+const SOLID_MS = 700
+const REEL_MS = 3500 // then the camera flies through the "M"
+const ZOOM_MS = 1400
 const SETTLE_MAX = 700 // longest we wait for the site underneath to finish mounting before the zoom
 
 /** True the first time the home page is opened in this browser session. */
@@ -220,7 +220,7 @@ function Overlay({ onEnter }: { onEnter: () => void }) {
       if (i < targets) {
         TX[i] = layout.points[i].x
         TY[i] = layout.points[i].y
-        D[i] = GATHER_AT + ((TX[i] - layout.x) / span) * 900 + rand(0, 350)
+        D[i] = GATHER_AT + ((TX[i] - layout.x) / span) * 600 + rand(0, 250)
       }
     }
     ctx.fillStyle = color
