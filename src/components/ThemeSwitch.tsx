@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
 import { useTheme, type Theme } from '../lib/theme'
 import { useMotionPref } from '../lib/motion'
@@ -30,9 +31,12 @@ const HEAD = { x: 31, y: 16 } // match head at rest
 const PIVOT = '56px 16px' // the end you hold: the match tilts up around it once lit
 const TILT = 8 // degrees
 const IGNITE_MS = 340 // the head leaves the striker and catches here
-const THROW_MS = 700 // the burnt match is flung away; a fresh one slides in after
+const DRAWER_MS = 250 // after a throw, the drawer slides out with a fresh match
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const FLAME_ORIGIN = `${HEAD.x}px ${HEAD.y - 1}px`
+const STICK = '#d9d6cf'
+const CHAR = '#2b2b2a'
+const SMOKE = '#a3a3a1'
 
 // sparks thrown off the striker, as [angle, distance]
 const SPARKS: [number, number][] = [
@@ -41,29 +45,20 @@ const SPARKS: [number, number][] = [
 
 type Puff = { x: number; y: number; r: number; dx: number; dy: number; d: number; dur: number }
 type Burst = { id: number; kind: 'strike' | 'snuff' }
+type Flung = { id: number; x: number; y: number; s: number }
 
 // smoke from the striker as the head catches
 const STRIKE_PUFFS: Puff[] = [-4, 0, 3, -1].map((dx, i) => ({ x: 13 + i * 2, y: 15, r: 1.3, dx, dy: -10 - i * 2, d: 0.26 + i * 0.03, dur: 0.9 }))
-// a big plume where the flame dies, then a trail behind the flung match
-const SNUFF_PUFFS: Puff[] = [
-  ...[-6, 4, -3, 7, -8, 2, 5, -2].map((dx, i) => ({
-    x: HEAD.x + ((i % 3) - 1) * 1.5,
-    y: 11,
-    r: 1.6 + (i % 3) * 0.5,
-    dx,
-    dy: -(14 + i * 3),
-    d: i * 0.05,
-    dur: 1.4 + i * 0.1,
-  })),
-  ...[
-    [40, 6, 0.12],
-    [50, -3, 0.2],
-    [60, -8, 0.3],
-    [70, -6, 0.4],
-    [78, 0, 0.5],
-    [84, 6, 0.6],
-  ].map(([x, y, d], i) => ({ x, y, r: 1.4, dx: (i % 2 ? 3 : -3), dy: -9, d, dur: 1.1 })),
-]
+// a big plume where the flame dies
+const SNUFF_PUFFS: Puff[] = [-6, 4, -3, 7, -8, 2, 5, -2].map((dx, i) => ({
+  x: HEAD.x + ((i % 3) - 1) * 1.5,
+  y: 11,
+  r: 1.6 + (i % 3) * 0.5,
+  dx,
+  dy: -(14 + i * 3),
+  d: i * 0.05,
+  dur: 1.4 + i * 0.1,
+}))
 const WISPS = [
   { d: 'M31.5 10.5c-3-2.6 3-4.6 0-7.6s3-4.8 0-8.4', delay: 0.05, dx: 0 },
   { d: 'M30 10c2.6-2.4-2.8-4.4 0-7.4s-2.6-5 .4-8.8', delay: 0.18, dx: -3 },
@@ -76,12 +71,101 @@ const EMBERS = [
 ]
 
 /**
+ * The burnt match, flung out of the box onto the page: it arcs up, drops, bounces where it
+ * lands, smoulders with a few curls of smoke, then fades. Fixed to the viewport, ignores the pointer.
+ */
+function FlungMatch({ x, y, s, onDone }: Omit<Flung, 'id'> & { onDone: () => void }) {
+  const done = useRef(onDone)
+  done.current = onDone
+  useEffect(() => {
+    const t = setTimeout(() => done.current(), 5200)
+    return () => clearTimeout(t)
+  }, [])
+  const flight = { duration: 1.25, times: [0, 0.1, 0.42, 0.76, 0.84, 0.92, 1], ease: 'easeInOut' as const }
+  const LAND = 0.95 // s, when it first hits the page
+  return createPortal(
+    <motion.div
+      aria-hidden="true"
+      className="pointer-events-none fixed z-[60]"
+      style={{ left: x, top: y, width: 0, height: 0 }}
+      initial={{ opacity: 1 }}
+      animate={{ opacity: [1, 1, 0] }}
+      transition={{ duration: 5, times: [0, 0.86, 1] }}
+    >
+      <motion.div
+        className="absolute"
+        initial={{ x: 0, y: 0 }}
+        animate={{ x: [0, -4, 28 * s, 58 * s, 64 * s, 68 * s, 70 * s], y: [0, 3, -48 * s, 130 * s, 117 * s, 130 * s, 130 * s] }}
+        transition={flight}
+      >
+        <motion.svg
+          width={34 * s}
+          height={10 * s}
+          viewBox="-17 -5 34 10"
+          className="absolute overflow-visible"
+          style={{ left: -17 * s, top: -5 * s }}
+          initial={{ rotate: TILT }}
+          animate={{ rotate: [TILT, -8, 220, 530, 548, 535, 540] }}
+          transition={flight}
+        >
+          <rect x="-12.5" y="-1.4" width="25" height="2.8" rx="1.2" fill={STICK} />
+          <rect x="-12.5" y="-1.4" width="7" height="2.8" rx="1.2" fill="#3a3a39" />
+          <ellipse cx="-12.5" cy="0" rx="4" ry="3.3" fill={CHAR} />
+          {/* still smouldering */}
+          <motion.circle
+            cx="-12.5"
+            cy="0"
+            r="1.6"
+            fill="#fff"
+            initial={{ opacity: 0.9 }}
+            animate={{ opacity: [0.9, 0.35, 0.8, 0.3, 0.6, 0] }}
+            transition={{ duration: 3, ease: 'easeInOut' }}
+            style={{ filter: 'drop-shadow(0 0 2px #fff)' }}
+          />
+        </motion.svg>
+
+        {/* where it lands: a puff kicked up, then smoke curling off the head (now on the right) */}
+        <svg width={60 * s} height={70 * s} viewBox="-30 -64 60 70" className="absolute overflow-visible" style={{ left: -30 * s, top: -64 * s }}>
+          {[-9, -4, 4, 9].map((dx, i) => (
+            <motion.circle
+              key={i}
+              cx="0"
+              cy="2"
+              fill={SMOKE}
+              style={{ filter: 'blur(1.2px)' }}
+              initial={{ r: 1.5, x: 0, y: 0, opacity: 0 }}
+              animate={{ r: 4, x: dx * 1.6, y: -4, opacity: [0, 0.5, 0] }}
+              transition={{ duration: 0.8, delay: LAND, ease: 'easeOut' }}
+            />
+          ))}
+          {[0, 0.7, 1.4, 2.1].map((d, i) => (
+            <motion.path
+              key={i}
+              d={i % 2 ? 'M12.5 -1c2.6-2.4-2.8-4.4 0-7.4s-2.6-5 .4-8.8' : 'M12.5 -1c-3-2.6 3-4.6 0-7.6s3-4.8 0-8.4'}
+              fill="none"
+              stroke={SMOKE}
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              initial={{ pathLength: 0, opacity: 0, x: 0, y: 0 }}
+              animate={{ pathLength: 1, opacity: [0, 0.8, 0], x: i % 2 ? -4 : 4, y: -22 }}
+              transition={{ duration: 1.7, delay: LAND + 0.15 + d, ease: 'easeOut' }}
+            />
+          ))}
+        </svg>
+      </motion.div>
+    </motion.div>,
+    document.body,
+  )
+}
+
+/**
  * Light / dark as a match in a black matchbox.
- * Dark theme: an unlit match lies in the box. Click: it winds back, scrapes the striker
- * (sparks and a wisp of smoke), flashes alight, tilts up with a white flame throwing embers,
- * and light spreads over the page from the flame. Click again: the flame dies in a plume of
- * smoke, the burnt match is flung out of the box trailing smoke, and a fresh one slides in
- * as the dark spreads. Hover nudges the match toward the striker, or feeds the flame.
+ * Dark theme: an unlit match lies in the box. Click: it winds back and scrapes the striker,
+ * the box jolts and the strip flares, sparks fly, it flashes alight and tilts up with a white
+ * flame throwing embers, and light spreads over the page from the flame. The flame leans away
+ * from the cursor and gutters when you move fast. Click again: it dies in a plume of smoke,
+ * the burnt match is flung out onto the page where it lands and smoulders, the drawer slides
+ * open, a fresh match pops up, and the drawer closes as the dark spreads.
  * A real switch for assistive tech; with reduced motion it just swaps state.
  */
 export function ThemeSwitch({ className = '' }: { className?: string }) {
@@ -91,9 +175,13 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
   const [lit, setLit] = useState(!dark) // light theme = match burning
   const [strikes, setStrikes] = useState(0)
   const [bursts, setBursts] = useState<Burst[]>([])
+  const [flung, setFlung] = useState<Flung[]>([])
   const btn = useRef<HTMLButtonElement>(null)
+  const box = useRef<SVGSVGElement>(null)
   const slide = useRef<SVGGElement>(null)
-  const flung = useRef<SVGGElement>(null)
+  const match = useRef<SVGGElement>(null)
+  const tray = useRef<SVGGElement>(null)
+  const wind = useRef<SVGGElement>(null)
   const busy = useRef(false)
   const uid = useId().replace(/[^a-zA-Z0-9-]/g, '')
   const hatch = `hatch-${uid}`
@@ -101,16 +189,52 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
   // follow theme changes made elsewhere
   useEffect(() => setLit(!dark), [dark])
 
-  const smoke = (kind: Burst['kind']) => {
-    const id = performance.now()
-    setBursts((b) => [...b, { id, kind }])
-    setTimeout(() => setBursts((b) => b.filter((x) => x.id !== id)), 2400)
-  }
-
   const flameAt = () => {
     const r = btn.current?.getBoundingClientRect()
     if (!r) return { x: innerWidth - 60, y: 40 }
     return { x: r.left + (HEAD.x / 64) * r.width, y: r.top + ((HEAD.y - 4) / 32) * r.height }
+  }
+
+  // cursor wind: the flame leans away from the pointer and gutters when it moves fast
+  useEffect(() => {
+    const el = wind.current
+    if (!lit || reduced || !el) return
+    let lean = 0, gut = 0, tLean = 0, tGut = 0, raf = 0
+    let last = { x: 0, y: 0, t: 0 }
+    const move = (e: PointerEvent) => {
+      const f = flameAt()
+      const dx = e.clientX - f.x
+      const dist = Math.hypot(dx, e.clientY - f.y)
+      const near = Math.max(0, 1 - dist / 240)
+      tLean = -Math.sign(dx) * 24 * near * Math.min(1, Math.abs(dx) / 30)
+      const dt = Math.max(1, e.timeStamp - last.t)
+      const speed = last.t ? Math.hypot(e.clientX - last.x, e.clientY - last.y) / dt : 0
+      tGut = Math.max(tGut, Math.min(1, speed / 2.5) * near)
+      last = { x: e.clientX, y: e.clientY, t: e.timeStamp }
+    }
+    const leave = () => (tLean = 0)
+    const tick = () => {
+      lean += (tLean - lean) * 0.12
+      gut += (tGut - gut) * 0.25
+      tGut *= 0.9
+      el.style.transform = `rotate(${lean.toFixed(2)}deg) skewX(${(-lean * 0.3).toFixed(2)}deg) scale(${(1 + gut * 0.2).toFixed(3)}, ${(1 - gut * 0.5).toFixed(3)})`
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    addEventListener('pointermove', move, { passive: true })
+    document.addEventListener('pointerleave', leave)
+    return () => {
+      cancelAnimationFrame(raf)
+      removeEventListener('pointermove', move)
+      document.removeEventListener('pointerleave', leave)
+      el.style.transform = ''
+    }
+  }, [lit, reduced])
+
+  const smoke = (kind: Burst['kind']) => {
+    const id = performance.now()
+    setBursts((b) => [...b, { id, kind }])
+    setTimeout(() => setBursts((b) => b.filter((x) => x.id !== id)), 2400)
   }
 
   const flip = () => {
@@ -121,7 +245,7 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
     setTimeout(() => (busy.current = false), 1300)
 
     if (dark) {
-      // strike: wind back, scrape across the striker, return
+      // strike: wind back, scrape across the striker (the box jolts), return
       setStrikes((n) => n + 1)
       smoke('strike')
       slide.current?.animate(
@@ -134,48 +258,65 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
         ],
         { duration: 620, easing: 'ease-in-out' },
       )
+      box.current?.animate(
+        [
+          { transform: 'none' },
+          { transform: 'translate(-1.5px, 0.6px) rotate(-3deg)', offset: 0.3 },
+          { transform: 'translate(1.2px, -0.4px) rotate(2deg)', offset: 0.55 },
+          { transform: 'translate(-0.5px, 0) rotate(-0.8deg)', offset: 0.8 },
+          { transform: 'none' },
+        ],
+        { duration: 460, delay: 140, easing: 'ease-out' },
+      )
       setLit(true)
       setTimeout(() => {
         const p = flameAt()
         switchTheme(next, setTheme, p.x, p.y, true)
       }, IGNITE_MS)
     } else {
-      // snuff it and fling the burnt match away; a fresh one slides in
+      // snuff it, fling the burnt match onto the page, refill from the drawer
       const p = flameAt()
+      const r = btn.current?.getBoundingClientRect()
+      if (r) {
+        const s = r.width / 64
+        // centre of the tilted match on screen
+        setFlung((f) => [...f, { id: performance.now(), x: r.left + 43.6 * s, y: r.top + 14.3 * s, s }])
+      }
       smoke('snuff')
       setLit(false)
-      const el = flung.current
-      if (el) {
-        el.getAnimations().forEach((a) => a.cancel())
-        el.animate(
-          [
-            { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
-            { transform: 'translate(-3px, 2px) rotate(-14deg)', opacity: 1, offset: 0.15 },
-            { transform: 'translate(18px, -22px) rotate(210deg)', opacity: 1, offset: 0.55 },
-            { transform: 'translate(34px, -14px) rotate(390deg)', opacity: 0.6, offset: 0.8 },
-            { transform: 'translate(46px, 2px) rotate(480deg)', opacity: 0 },
-          ],
-          { duration: THROW_MS, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' },
-        )
+      const m = match.current
+      if (m) {
+        m.getAnimations().forEach((a) => a.cancel())
+        m.style.opacity = '0'
         setTimeout(() => {
-          el.getAnimations().forEach((a) => a.cancel())
-          el.animate(
+          m.style.opacity = ''
+          m.animate(
             [
-              { transform: 'translateX(30px)', opacity: 0 },
-              { transform: 'translateX(-2px)', opacity: 1, offset: 0.7 },
-              { transform: 'translateX(0)', opacity: 1 },
+              { transform: 'translate(15px, 6px)', opacity: 0 },
+              { transform: 'translate(15px, -3px)', opacity: 1, offset: 0.3 },
+              { transform: 'translate(15px, 0)', opacity: 1, offset: 0.4 },
+              { transform: 'translate(0, 0)', opacity: 1 },
             ],
-            { duration: 460, easing: 'cubic-bezier(.34,1.4,.64,1)' },
+            { duration: 620, easing: 'cubic-bezier(.45,0,.25,1)' },
           )
-        }, THROW_MS)
+        }, DRAWER_MS + 200)
       }
+      tray.current?.animate(
+        [
+          { transform: 'translateX(0)' },
+          { transform: 'translateX(18px)', offset: 0.3 },
+          { transform: 'translateX(18px)', offset: 0.55 },
+          { transform: 'translateX(0)' },
+        ],
+        { duration: 820, delay: DRAWER_MS, easing: 'cubic-bezier(.45,0,.25,1)' },
+      )
       switchTheme(next, setTheme, p.x, p.y, true)
     }
   }
 
   const tr = (s: string) => (reduced ? 'none' : s)
-  // once out, tilt and head colour reset in one step while the match is off-screen
-  const resetLater = `0s linear ${THROW_MS - 20}ms`
+  // once out, tilt, scorch and head colour reset in one step while the match is hidden
+  const resetLater = '0s linear 120ms'
 
   return (
     <button
@@ -188,7 +329,7 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
       onClick={flip}
       className={`group relative inline-flex h-8 w-16 shrink-0 cursor-pointer rounded-full transition-transform duration-200 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream ${className}`}
     >
-      <svg viewBox="0 0 64 32" width="64" height="32" aria-hidden="true" className="pointer-events-none absolute inset-0 size-full overflow-visible">
+      <svg ref={box} viewBox="0 0 64 32" width="64" height="32" aria-hidden="true" className="pointer-events-none absolute inset-0 size-full overflow-visible">
         <defs>
           <pattern id={hatch} width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <line x1="0" y1="0" x2="0" y2="3" stroke="#5a5a58" strokeWidth="1.3" />
@@ -208,19 +349,41 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
           </filter>
         </defs>
 
+        {/* the drawer, hidden inside the box until it slides out to hand over a fresh match */}
+        <g ref={tray}>
+          <rect x="33" y="3.5" width="26" height="25" rx="12.5" fill="#1f1f1e" stroke="rgba(255,255,255,0.18)" />
+          <line x1="55.5" y1="12" x2="55.5" y2="20" stroke="rgba(255,255,255,0.28)" strokeWidth="1.2" strokeLinecap="round" />
+        </g>
+
         {/* the matchbox */}
         <rect x="0.5" y="0.5" width="63" height="31" rx="15.5" fill="#121212" stroke="rgba(255,255,255,0.14)" />
         {/* striker strip */}
         <rect x="6" y="9" width="16" height="14" rx="4" fill="#1c1c1b" />
         <rect x="6" y="9" width="16" height="14" rx="4" fill={`url(#${hatch})`} opacity="0.9" />
+        {/* the strip flares where the head scrapes */}
+        {!reduced && strikes > 0 && (
+          <motion.rect
+            key={`flare-${strikes}`}
+            x="6"
+            y="12.5"
+            width="16"
+            height="7"
+            rx="3.5"
+            fill="#fff"
+            filter={`url(#${hatch}-blur)`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 0.7, 0] }}
+            transition={{ duration: 0.5, delay: 0.18, times: [0, 0.3, 1] }}
+          />
+        )}
 
         {/* firelight on the box */}
         <g style={{ opacity: lit ? 1 : 0, transition: tr(`opacity .5s ${EASE} ${lit ? IGNITE_MS : 0}ms`) }}>
           <circle cx={HEAD.x} cy={HEAD.y - 6} r="20" fill={`url(#${hatch}-glow)`} className={reduced ? '' : 'match-glow'} />
         </g>
 
-        {/* the match: flung away when burnt out */}
-        <g ref={flung} style={{ transformBox: 'view-box', transformOrigin: '43px 15px' }}>
+        {/* the match */}
+        <g ref={match}>
           {/* tilts up once lit */}
           <g
             style={{
@@ -233,7 +396,7 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
             <g ref={slide}>
               {/* hover: an unlit match leans toward the striker */}
               <g className={`transition-transform duration-300 ${lit ? '' : 'group-hover:-translate-x-[3px]'}`}>
-                <rect x={HEAD.x} y={HEAD.y - 1.4} width="25" height="2.8" rx="1.2" fill="#d9d6cf" />
+                <rect x={HEAD.x} y={HEAD.y - 1.4} width="25" height="2.8" rx="1.2" fill={STICK} />
                 {/* scorch creeping along the stick while it burns */}
                 <rect
                   x={HEAD.x}
@@ -251,10 +414,10 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
                   cy={HEAD.y}
                   rx="4"
                   ry="3.3"
-                  style={{ fill: lit ? '#2b2b2a' : '#b8b8b6', transition: tr(lit ? `fill .3s ease ${IGNITE_MS}ms` : `fill ${resetLater}`) }}
+                  style={{ fill: lit ? CHAR : '#b8b8b6', transition: tr(lit ? `fill .3s ease ${IGNITE_MS}ms` : `fill ${resetLater}`) }}
                 />
 
-                {/* flame: stays upright against the tilt; hover feeds it */}
+                {/* flame: stays upright against the tilt */}
                 <g
                   style={{
                     transformBox: 'view-box',
@@ -268,35 +431,39 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
                     ),
                   }}
                 >
-                  <g className="transition-[scale] duration-300 group-hover:scale-[1.22]" style={{ transformBox: 'view-box', transformOrigin: FLAME_ORIGIN }}>
-                    {/* embers drifting up off the tip */}
-                    {!reduced &&
-                      EMBERS.map((e, i) => (
-                        <circle
-                          key={i}
-                          cx={HEAD.x + e.x}
-                          cy={HEAD.y - 14}
-                          r="0.6"
-                          fill="#fff"
-                          className="match-ember"
-                          style={{ animationDelay: `${e.delay}s`, ['--ex' as string]: `${e.x * 2}px` }}
+                  {/* blown about by the cursor */}
+                  <g ref={wind} style={{ transformBox: 'view-box', transformOrigin: FLAME_ORIGIN }}>
+                    {/* hover feeds it */}
+                    <g className="transition-[scale] duration-300 group-hover:scale-[1.22]" style={{ transformBox: 'view-box', transformOrigin: FLAME_ORIGIN }}>
+                      {/* embers drifting up off the tip */}
+                      {!reduced &&
+                        EMBERS.map((e, i) => (
+                          <circle
+                            key={i}
+                            cx={HEAD.x + e.x}
+                            cy={HEAD.y - 14}
+                            r="0.6"
+                            fill="#fff"
+                            className="match-ember"
+                            style={{ animationDelay: `${e.delay}s`, ['--ex' as string]: `${e.x * 2}px` }}
+                          />
+                        ))}
+                      <g className={reduced ? '' : 'match-flicker'} style={{ transformBox: 'view-box', transformOrigin: FLAME_ORIGIN }}>
+                        {/* halo */}
+                        <ellipse cx={HEAD.x} cy={HEAD.y - 7} rx="7" ry="9.5" fill="#fff" opacity="0.18" filter={`url(#${hatch}-blur)`} />
+                        {/* outer flame */}
+                        <path
+                          d="M31 -1C35.4 4.6 37.2 9 36 12.8A5 5 0 0 1 26 12.8C24.8 9 26.6 4.6 31 -1Z"
+                          fill={`url(#${hatch}-flame)`}
+                          style={{ filter: 'drop-shadow(0 0 3px rgba(255,255,255,0.95)) drop-shadow(0 0 7px rgba(255,255,255,0.5))' }}
                         />
-                      ))}
-                    <g className={reduced ? '' : 'match-flicker'} style={{ transformBox: 'view-box', transformOrigin: FLAME_ORIGIN }}>
-                      {/* halo */}
-                      <ellipse cx={HEAD.x} cy={HEAD.y - 7} rx="7" ry="9.5" fill="#fff" opacity="0.18" filter={`url(#${hatch}-blur)`} />
-                      {/* outer flame */}
-                      <path
-                        d="M31 -1C35.4 4.6 37.2 9 36 12.8A5 5 0 0 1 26 12.8C24.8 9 26.6 4.6 31 -1Z"
-                        fill={`url(#${hatch}-flame)`}
-                        style={{ filter: 'drop-shadow(0 0 3px rgba(255,255,255,0.95)) drop-shadow(0 0 7px rgba(255,255,255,0.5))' }}
-                      />
-                    </g>
-                    {/* white-hot core flickers on its own beat */}
-                    <g className={reduced ? '' : 'match-flicker-fast'} style={{ transformBox: 'view-box', transformOrigin: FLAME_ORIGIN }}>
-                      <path d="M31 5C33.2 8 34 10.4 33.4 12.9A2.4 2.4 0 0 1 28.6 12.9C28 10.4 28.8 8 31 5Z" fill="#fff" />
-                      {/* the dim gap at the base of a real flame */}
-                      <ellipse cx={HEAD.x} cy={HEAD.y - 2.6} rx="1.9" ry="1.2" fill="#8e8e8c" opacity="0.55" />
+                      </g>
+                      {/* white-hot core flickers on its own beat */}
+                      <g className={reduced ? '' : 'match-flicker-fast'} style={{ transformBox: 'view-box', transformOrigin: FLAME_ORIGIN }}>
+                        <path d="M31 5C33.2 8 34 10.4 33.4 12.9A2.4 2.4 0 0 1 28.6 12.9C28 10.4 28.8 8 31 5Z" fill="#fff" />
+                        {/* the dim gap at the base of a real flame */}
+                        <ellipse cx={HEAD.x} cy={HEAD.y - 2.6} rx="1.9" ry="1.2" fill="#8e8e8c" opacity="0.55" />
+                      </g>
                     </g>
                   </g>
                 </g>
@@ -341,7 +508,7 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
                     key={i}
                     cx={p.x}
                     cy={p.y}
-                    fill="#a9a9a7"
+                    fill={SMOKE}
                     initial={{ r: p.r, x: 0, y: 0, opacity: 0 }}
                     animate={{ r: p.r * 3.4, x: p.dx, y: p.dy, opacity: [0, 0.6, 0] }}
                     transition={{ duration: p.dur, delay: p.d, ease: 'easeOut', opacity: { duration: p.dur, delay: p.d, times: [0, 0.18, 1] } }}
@@ -365,6 +532,10 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
             </g>
           ))}
       </svg>
+
+      {flung.map((f) => (
+        <FlungMatch key={f.id} x={f.x} y={f.y} s={f.s} onDone={() => setFlung((all) => all.filter((x) => x.id !== f.id))} />
+      ))}
     </button>
   )
 }
