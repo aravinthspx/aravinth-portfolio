@@ -78,11 +78,15 @@ function FlungMatch({ x, y, s, onDone }: Omit<Flung, 'id'> & { onDone: () => voi
   const done = useRef(onDone)
   done.current = onDone
   useEffect(() => {
-    const t = setTimeout(() => done.current(), 5200)
+    const t = setTimeout(() => done.current(), 5700)
     return () => clearTimeout(t)
   }, [])
-  const flight = { duration: 1.25, times: [0, 0.1, 0.42, 0.76, 0.84, 0.92, 1], ease: 'easeInOut' as const }
-  const LAND = 0.95 // s, when it first hits the page
+  // tossed up and away, then dropped all the way to the bottom edge of the screen
+  const fall = Math.max(60, window.innerHeight - y - 10 * s)
+  const drift = -Math.min(240, Math.max(0, x - 40))
+  const times = [0, 0.08, 0.3, 0.82, 0.9, 1]
+  const flight = { duration: 1.5, times, ease: 'easeOut' as const }
+  const LAND = 1.5 * 0.82 // s, when it first hits the bottom
   return createPortal(
     <motion.div
       aria-hidden="true"
@@ -90,13 +94,17 @@ function FlungMatch({ x, y, s, onDone }: Omit<Flung, 'id'> & { onDone: () => voi
       style={{ left: x, top: y, width: 0, height: 0 }}
       initial={{ opacity: 1 }}
       animate={{ opacity: [1, 1, 0] }}
-      transition={{ duration: 5, times: [0, 0.86, 1] }}
+      transition={{ duration: 5.5, times: [0, 0.86, 1] }}
     >
       <motion.div
         className="absolute"
         initial={{ x: 0, y: 0 }}
-        animate={{ x: [0, -4, 28 * s, 58 * s, 64 * s, 68 * s, 70 * s], y: [0, 3, -48 * s, 130 * s, 117 * s, 130 * s, 130 * s] }}
-        transition={flight}
+        animate={{ x: [0, 6, drift * 0.3, drift * 0.85, drift * 0.94, drift], y: [0, 3, -50 * s, fall, fall - 16 * s, fall] }}
+        transition={{
+          x: flight,
+          // gravity: slow at the top of the arc, fast into the floor, a small bounce
+          y: { duration: 1.5, times, ease: ['easeOut', 'easeOut', 'easeIn', 'easeOut', 'easeIn'] },
+        }}
       >
         <motion.svg
           width={34 * s}
@@ -105,7 +113,7 @@ function FlungMatch({ x, y, s, onDone }: Omit<Flung, 'id'> & { onDone: () => voi
           className="absolute overflow-visible"
           style={{ left: -17 * s, top: -5 * s }}
           initial={{ rotate: TILT }}
-          animate={{ rotate: [TILT, -8, 220, 530, 548, 535, 540] }}
+          animate={{ rotate: [TILT, -8, 240, 880, 905, 900] }}
           transition={flight}
         >
           <rect x="-12.5" y="-1.4" width="25" height="2.8" rx="1.2" fill={STICK} />
@@ -327,7 +335,7 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
       aria-label="Dark theme"
       title={dark ? 'Strike a match: light theme' : 'Blow it out: dark theme'}
       onClick={flip}
-      className={`group relative inline-flex h-8 w-16 shrink-0 cursor-pointer rounded-full transition-transform duration-200 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream ${className}`}
+      className={`group relative inline-flex h-8 w-16 shrink-0 cursor-pointer rounded-full origin-center transition-transform duration-300 ease-out hover:scale-[1.4] active:scale-[1.3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream ${className}`}
     >
       <svg ref={box} viewBox="0 0 64 32" width="64" height="32" aria-hidden="true" className="pointer-events-none absolute inset-0 size-full overflow-visible">
         <defs>
